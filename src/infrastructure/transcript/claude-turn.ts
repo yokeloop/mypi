@@ -121,3 +121,23 @@ export function claudeTurnJournal(path: string): { actions: TurnAction[]; publis
   }
   return { actions: actionsOf(tail.turn), published, decisions };
 }
+
+export function claudeQuestionContext(path: string): { engineer: string; agentText: string; explained: boolean } | undefined {
+  const tail = claudeTurnTail(path);
+  if (tail === undefined) return undefined;
+  const results = toolResults(tail.turn);
+  let explained = false;
+  for (const { part } of toolUses(tail.turn)) {
+    const id = part['id'];
+    const result = typeof id === 'string' ? results.get(id) : undefined;
+    if (part['name'] === 'AskUserQuestion' && result !== undefined) explained = [...answersOf(result).values()].includes(EXPLAIN_OPTION);
+  }
+  const agentText = tail.turn.flatMap(record => {
+    if (record['type'] !== 'assistant') return [];
+    const message = record['message'];
+    const content = typeof message === 'object' && message !== null ? (message as { content?: unknown }).content : undefined;
+    return Array.isArray(content) ? content.filter(part => typeof part === 'object' && part !== null && part.type === 'text' && typeof part.text === 'string')
+      .map(part => part.text as string) : [];
+  }).join('\n');
+  return { engineer: tail.prompt?.text ?? '', agentText, explained };
+}

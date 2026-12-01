@@ -87,6 +87,19 @@ export function decisionInput(text: string): { nativeId: string; decisions: Turn
   return { nativeId, decisions };
 }
 
+export function questionInput(text: string): { nativeId: string; transcript?: string; call: string; questions: { question: string; options: string[] }[] } {
+  const value = hookObject(text, ['PreToolUse']);
+  const input = value['tool_input'], id = value['tool_use_id'];
+  const questions = typeof input === 'object' && input !== null ? (input as { questions?: unknown }).questions : undefined;
+  if (value['tool_name'] !== 'AskUserQuestion' || typeof id !== 'string' || id === '' || !Array.isArray(questions)
+    || questions.some(q => typeof q !== 'object' || q === null || typeof q.question !== 'string')) throw new InputError('Invalid PreToolUse hook input');
+  return { nativeId: value['session_id'] as string, ...transcript(value), call: id, questions: questions.map((q: { question: string; options?: unknown }) => ({
+    question: q.question,
+    options: (Array.isArray(q.options) ? q.options : []).flatMap(o => typeof o === 'object' && o !== null && typeof o.label === 'string' ? [o.label as string] : [])
+      .filter(label => label !== EXPLAIN_OPTION).map(label => label.replace(/\s*\(рекомендую\)\s*$/, '')),
+  })) };
+}
+
 export function captureInput(text: string): { nativeId: string; transcript?: string } {
   const value = hookObject(text, ['Stop', 'SessionEnd']);
   return { nativeId: value['session_id'] as string, ...transcript(value) };

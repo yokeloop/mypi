@@ -68,6 +68,8 @@ export type AppCommand =
   | { name: 'turn_check'; agent: 'pi'; file: string; key: string; since?: string }
   | { name: 'turn_decision'; agent: 'claude'; nativeId: string; decisions: TurnDecision[] }
   | { name: 'turn_record'; agent: 'pi'; nativeId: string; file: string; since?: string }
+  | { name: 'ask_check'; hook?: { nativeId: string; transcript?: string; call: string; questions: { question: string; options: string[] }[] };
+    agent?: 'claude' | 'pi'; nativeId?: string; file?: string; call?: string; question?: string; options?: string[] }
   | { name: 'event_list'; to?: string; from?: string; kind?: 'turn_end' | 'waiting' | 'milestone' | 'message'; delivered?: boolean; q?: string; before?: number; limit: number }
   | { name: 'inbox'; key?: string; session?: SessionHint; envScope?: string }
   | { name: 'message_send'; key: string; body: TextInput; session?: SessionHint; envScope?: string; runtime?: string }

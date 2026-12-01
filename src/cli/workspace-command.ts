@@ -58,6 +58,7 @@ const specs: Record<string, [number, number, string[], string[]]> = {
   'turn check': [0, 0, ['agent', 'file', 'key', 'since'], []],
   'turn decision': [0, 0, [], ['hook']],
   'turn record': [0, 0, ['agent', 'native-id', 'file', 'since'], []],
+  'ask check': [0, 0, ['agent', 'native-id', 'file', 'call', 'question', 'options'], ['hook']],
   inbox: [0, 1, [], []],
   send: [1, 2, ['file'], []],
   open: [1, Infinity, ['agent', 'permission-mode', 'message', 'session'], ['new']],
