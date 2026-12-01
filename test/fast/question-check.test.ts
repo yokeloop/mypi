@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkQuestion, decide } from '../../src/app/question-check.js';
 import type { QuestionInput } from '../../src/app/question-check.js';
+import { openRouterKey } from '../../src/infrastructure/jev/openrouter-key.js';
 
 type Call = { url: string; init: RequestInit };
 
@@ -74,4 +75,43 @@ test('any Jev failure asks', async () => {
   const { calls, deps } = jev({ continue: 0.9, product_fork: 0 });
   assert.equal((await checkQuestion({ ...deps, apiKey: () => undefined }, input)).ask, true);
   assert.equal(calls.length, 0);
+});
+
+test('the Jev request is one POST to System One with the key, the model, the state and five noul questions', async () => {
+  const { calls, deps } = jev({ continue: 0.9, product_fork: 0 });
+  await checkQuestion(deps, input);
+  assert.equal(calls.length, 1);
+  const { url, init } = calls[0]!;
+  assert.equal(url, 'https://openrouter.ai/api/v1/systemone');
+  assert.equal(init.method, 'POST');
+  assert.deepEqual(init.headers, { Authorization: 'Bearer fake-key', 'Content-Type': 'application/json' });
+  assert.ok(init.signal instanceof AbortSignal);
+  const body = JSON.parse(init.body as string);
+  assert.equal(body.model, 'typesafe/jev-1.14');
+  assert.deepEqual(body.state, { task_card: 'card', engineer_last_message: 'go on', agent_text_before_question: 'step 2 done',
+    question: 'Продолжить со следующим шагом?', options: ['Продолжить', 'Остановиться'], principles: 'P' });
+  assert.deepEqual(Object.keys(body.questions), ['answered', 'continue', 'implementation', 'obvious', 'product_fork']);
+  for (const question of Object.values(body.questions) as { type: string; instructions: string }[]) {
+    assert.equal(question.type, 'noul');
+    assert.ok(question.instructions.length > 0);
+  }
+});
+
+test('the OpenRouter key comes from the environment, else from Pi auth.json as a string or a !command', () => {
+  const files: Record<string, string> = {};
+  const read = (path: string) => files[path];
+  const runs: string[] = [];
+  const run = (command: string) => { runs.push(command); return command === 'printf fake' ? 'fake\n' : undefined; };
+  assert.equal(openRouterKey({ OPENROUTER_API_KEY: 'env-fake', PI_CODING_AGENT_DIR: '/pi' }, read, run), 'env-fake');
+  assert.equal(openRouterKey({ PI_CODING_AGENT_DIR: '/pi' }, read, run), undefined);
+  files['/pi/auth.json'] = '{"openrouter":{"type":"api_key","key":"file-fake"}}';
+  assert.equal(openRouterKey({ PI_CODING_AGENT_DIR: '/pi' }, read, run), 'file-fake');
+  files['/pi/auth.json'] = '{"openrouter":{"key":"!printf fake"}}';
+  assert.equal(openRouterKey({ PI_CODING_AGENT_DIR: '/pi' }, read, run), 'fake');
+  assert.deepEqual(runs, ['printf fake']);
+  for (const text of ['{"openrouter":{"key":"!false"}}', '{"anthropic":{"key":"x"}}', '{"openrouter":{"key":""}}', 'not json', 'null']) {
+    files['/pi/auth.json'] = text;
+    assert.equal(openRouterKey({ PI_CODING_AGENT_DIR: '/pi' }, read, run), undefined, text);
+  }
+  assert.equal(openRouterKey({ PI_CODING_AGENT_DIR: '/pi' }, () => { throw new Error('EACCES'); }, run), undefined);
 });
