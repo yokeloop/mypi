@@ -176,6 +176,13 @@ and the epic acceptance of «Subtasks» above), started by the engineer's answer
 whose answer «Одобрить» merges in place of a typed `/mp-ship`. The step comes from the epic's status
 and the files of its folder; there is no epic status, field or engine command.
 
+Two principles hold for the research, both its versions and every subtask:
+do not break what works — behaviour, compatibility, existing data and its migrations
+stay as they are unless the request changes them; add no complexity the request does
+not need — no entity, layer, rule or step it does not ask for. What a good result is:
+`home/vision.md` («What a good result is») and, when it exists,
+`<project home>/vision.md`.
+
 `DIR` is `scripts/pipeline/mp-task dir <KEY>`; `N` —
 `python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))["findings"]))' $DIR/challenge-report.json`;
 `ROWS` — `awk '/^## .*Решения по независимой проверке/,/^## Источники/' $DIR/research.md | grep -c '^| [0-9]'`;
