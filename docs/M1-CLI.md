@@ -131,10 +131,12 @@ asks; a question with fewer than two options asks; an input that looks like a se
 asks, a task card that does so is left out; without an OpenRouter key (`OPENROUTER_API_KEY`,
 else `openrouter.key` in Pi's `auth.json`, a string or `!command`) it asks. Otherwise Jev
 (`typesafe/jev-1.14` on OpenRouter, one call, 15 s) rates the question with the home
-and project `vision.md`, the task's `source.md`, the engineer's last message and the
-agent's text before the question; it asks when `product_fork` > 1 − t or no noise sign
+and project `vision.md`, the task's `source.md` (read only in a task session; an
+organization chat such as `tb-ff` sends an empty card and uses `0.7`), the engineer's
+last message and the agent's text before the question; it asks when `product_fork` > 1 − t or no noise sign
 (`answered`, `continue`, `implementation`, `obvious`) is above t. Claude's re-ask after
-the answer «Не понимаю вопрос — поясни» in the same turn is always asked; Pi's `mypi_ask`
+the answer «Не понимаю вопрос — поясни» in the same turn is always asked, and so is every
+`--hook` question without a readable transcript, where that re-ask could not be seen; Pi's `mypi_ask`
 skips the check for it itself. Several questions in one call are removed only when each
 is noise. A removed question is journaled as a `decision` with `by: question_check`,
 the options, the first option as `chosen`, the reason, the session and the call; then
