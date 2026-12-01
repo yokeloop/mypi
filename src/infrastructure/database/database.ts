@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, readFileSync, openSync, closeSync } from 'node:fs
 import { dirname } from 'node:path';
 import { hostname } from 'node:os';
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 export function connect(filename: string, readonly: boolean, fileMustExist: boolean): Database.Database {
   const db = new Database(filename, { readonly, fileMustExist, timeout: 1000 });
@@ -102,6 +102,10 @@ export function initializeDatabase(filename: string, createOnly = false): void {
       if (current < 17) {
         db.exec(readFileSync(new URL('./migrations/017-event-claims.sql', import.meta.url), 'utf8'));
         db.pragma('user_version = 17');
+      }
+      if (current < 18) {
+        db.exec(readFileSync(new URL('./migrations/018-journal-records.sql', import.meta.url), 'utf8'));
+        db.pragma('user_version = 18');
       }
     }).immediate();
     chmodSync(filename, 0o600);

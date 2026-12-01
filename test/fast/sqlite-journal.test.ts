@@ -16,6 +16,17 @@ test('SQLite journal shares caller transaction and gives equal timestamps stable
   } finally { db.close(); }
 });
 
+test('SQLite journal reads a record back with its data', t => {
+  const { filename } = state(t), db = openDatabase(filename), journal = sqliteJournalStore(db);
+  const data = { text: 'Done.\nWhole.', agent: 'claude', session: 'c1' };
+  try {
+    journal.append({ at: '2026-10-02T00:00:00Z', scope: { type: 'task', key: 'MP-1' }, event_type: 'stop', text: 'stop (claude c1):\nDone.\nWhole.', data });
+    journal.append(entry('plain'));
+    assert.deepEqual([...journal.entries()].map(x => (x as { data?: unknown }).data), [data, undefined]);
+    assert.deepEqual([...journal.recent(undefined)].map(x => (x.raw as { data?: unknown }).data), [undefined, data]);
+  } finally { db.close(); }
+});
+
 test('legacy import primitives retain duplicate source rows, reject changed replay, and never bless a replacement fingerprint', t => {
   const { filename } = state(t), db = openDatabase(filename), journal = sqliteJournalStore(db);
   const digest = 'a'.repeat(64);
