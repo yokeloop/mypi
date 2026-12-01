@@ -196,10 +196,12 @@ Reading events never marks them delivered; `/inbox` and the warmup work as befor
   candidateKey, fork, envScope?, otherLive, own}` (`candidateKey` may be `null`;
   `otherLive` and `own` are `{agent, nativeId, key}` lists from the device registry); `session_forget_rows`
   `{key}`; `session_activate` `{agent, nativeId, claim, command?}` (`command` adds a
-  `command` record in the session key's scope); `journal_turn` `{agent, nativeId,
-  entries}` (at most 200 `{kind: decision|stop|artifact, data}`; answers `{key, saved}`,
-  writes nothing for a session without a key and skips a `decision` whose `session` and
-  `call` are already recorded); `events_claim` `{key, live,
+  `command` record in the session key's scope; a `command` the record rejects is not
+  saved and does not stop the activation); `journal_turn` `{agent, nativeId, entries}`
+  (at most 200 `{kind: decision|stop|artifact, data}`; answers `{key, saved, rejected}`,
+  `rejected` being a list of `{index, error}` for the entries the record refused, while
+  the valid entries are still written; it writes nothing for a session without a key
+  and skips a `decision` whose `session` and `call` are already recorded); `events_claim` `{key, live,
   messagesOnly?}` (`live` is a list of identities); `events_settle` `{sessionId, acked,
   released}`; `event_create` `{from, kind, message, to?}` (`kind` is `turn_end` or
   `waiting`); `inbox_take` `{key, caller}`; `message_create` `{from, to, message}`;
