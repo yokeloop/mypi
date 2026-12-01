@@ -14,8 +14,8 @@ the installation they are run from and refuse any other working directory.
 The cycle per task: `/plan` → the engineer reads the plan on derive → `/do`
 → automatic review and checks → PR → the engineer's manual check → `/mp-ship`.
 `/flow` runs that cycle for one or more tasks of one project, one task at a time,
-asks the engineer at every decision and merges the tasks into one flow branch the
-engineer checks as a whole. An epic goes `/epic <KEY>` → `/flow <name> <KEY>` → `/mp-ship flow/<name>` («Epics»). In this file «flow» alone is that run; the project's
+asks the engineer only the decisions that are the engineer's («Where /flow waits for
+the engineer») and merges the tasks into one flow branch the engineer checks as a whole. An epic goes `/epic <KEY>` → `/flow <name> <KEY>` → `/mp-ship flow/<name>` («Epics»). In this file «flow» alone is that run; the project's
 flow is the project's branch and merge settings (`flow.json`, `mp-task flow`).
 
 ## Places
@@ -451,14 +451,28 @@ One writer per fact; nothing is written twice.
 
 ## Where /flow waits for the engineer
 
-`/flow` decides nothing on its own: each point below is one `AskUserQuestion` (in Pi one
-`mypi_ask`, «Pi») in
-the flow's chat (header ≤ 12 characters, 2–4 options, the recommendation first),
-and the run waits for the answer. No retry, no bypass, no weakened check in its
-place; `blocked` only when the engineer answers so.
+`/flow` asks the engineer only a decision of the engineer's class: a fork of «The
+engineer decides product forks» in `home/vision.md` (classes K1–K8) or of «The engineer
+decides here» in `<project home>/vision.md` when it exists, an action that is always the
+engineer's word there, a change of a gate or of the approval rules, a «расширение» of
+the request; without the vision files — what the product does, its scope, the concept
+of the solution, where it runs and what it costs, anything irreversible or outward.
+Everything else — technical deviations inside the agreed plan, procedural details
+(packages, mirrors, paths), open points of implementation, findings of review and of
+the independent check — the lead decides by «The agent decides» of `home/vision.md`
+and writes as `- <YYYY-MM-DD HH:MM> принято без вас: <decision> — <reason>` into the
+key's `progress.md`, a section «Принято без вас» of `pr.md` and the run's report. A new
+version of a plan comes only from a change of its scope or of its Acceptance
+(«Готово»); other details go to `progress.md` without a new agreement. `/plan` (step 4)
+and `/do` in flow mode keep the same rule. Each point below is one `AskUserQuestion`
+(in Pi one `mypi_ask`, «Pi») in the flow's chat (header ≤ 12 characters, 2–4 options,
+the recommendation first), and the run waits for the answer. No retry, no bypass, no
+weakened check in its place; `blocked` only when the engineer answers so.
 
 - a dependency outside the run that is not `review`, `merged` or `done`;
-- every fork of a plan, one question at a time;
+- a fork of a plan of the engineer's class, one question at a time; the lead decides
+  the other forks and the plan records them as decided without asking («Assumptions»
+  of `docs/PLAN-FORMAT.md`);
 - in Pi, every published plan: «Согласовать» or «Правки»;
 - in Pi, the files the reviewer lists outside the plan, one question per key for
   all of them: «Убрать» or «Оставить»;
@@ -468,10 +482,10 @@ place; `blocked` only when the engineer answers so.
   files in the base clone, and a failed release step;
 - an edit of the lead to a plan beyond the plan-writer's output (or an explicit
   line in the report);
-- `openPoints` of the executor only the engineer can answer;
+- `openPoints` of the executor of the engineer's class;
 - a review finding that needs a decision beyond the plan, findings still blocking
   after the second review round, a fix — of a finding or of advice — that would
-  change the plan's agreed text or behaviour;
+  change the plan's scope or its Acceptance;
 - red checks or CI the plan's scope cannot fix, or still red after three attempts;
   CI red only on the test budget with `fail 0` is reported with the measurements,
   never rerun in a loop;
@@ -488,7 +502,10 @@ the tasks is announced with its reasoning before the start, not asked. A live
 acceptance the plan names runs as part of the run, without a question,
 and so does the epic acceptance the epic's research names («Finish» of the flow
 skill, before the PR); an exceeded stand budget or a failure that needs a
-decision is a question.
+decision is a question. A question about a stand names, per option, what preparing
+the stand costs and whether it touches the engineer's machine. After a compaction of
+the chat the lead first rereads the flow score and the current key's task folder and
+prints `продолжаю /flow <name>, <KEY>, <stage>`, then goes on from that stage.
 
 ## Checks
 
