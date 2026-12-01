@@ -48,7 +48,7 @@ const specs: Record<string, [number, number, string[], string[]]> = {
   'archive capture': [0, 0, ['agent', 'file'], ['hook']],
   'archive forget': [0, 0, ['session', 'key', 'before'], []],
   'session register': [0, 0, ['agent', 'pid', 'native-id', 'name', 'socket'], ['hook', 'fork']],
-  'session prompt': [0, 0, ['agent', 'native-id'], ['hook', 'no-deliver']],
+  'session prompt': [0, 0, ['agent', 'native-id', 'command'], ['hook', 'no-deliver']],
   'session unregister': [0, 0, ['pid'], []],
   'session subscribe': [0, 0, ['pid'], []],
   'session forget': [1, 1, [], []],

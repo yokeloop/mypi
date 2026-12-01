@@ -21,7 +21,7 @@ mypi project relativize [--apply] (rewrites checkout and worktree paths stored a
 mypi project remove <org/project> --expected-code <CODE> | org remove <org> (unreferenced registrations only; home folders stay)
 mypi bootstrap | warmup [-s global|org|CODE|CODE-N] [--max-chars n]
 mypi session register --agent claude|pi --pid <pid> (--native-id <id> [--name <name>] [--fork] | --hook) [--socket <path>]
-mypi session prompt --agent claude --hook | --agent pi --native-id <id> [--no-deliver] (marks the engineer's input: the session becomes the scope's active one and takes the waiting events of the key; after a switch to a session that already had a turn prints one pointer line, else nothing; --no-deliver only marks and prints)
+mypi session prompt --agent claude --hook | --agent pi --native-id <id> [--no-deliver] [--command <text>] (marks the engineer's input: the session becomes the scope's active one and takes the waiting events of the key; after a switch to a session that already had a turn prints one pointer line, else nothing; --no-deliver only marks and prints; an input starting with / or equal to «принято» is journaled as a command)
 mypi session unregister --pid <pid> | forget <key>
 mypi session subscribe --pid <pid> (remote mode: holds the Pi session's subscription to the server's changes and delivers its claimed events to its socket; exits at once without server.json)
 mypi sessions

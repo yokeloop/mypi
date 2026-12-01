@@ -33,7 +33,7 @@ export async function promptSession(runner: SessionRunner, c: Of<'session_prompt
   const own = deviceSessions(c.runtime, proc).ownRecord(c.agent, c.nativeId);
   const transport = own === undefined ? undefined : transports[own.agent];
   const claim = !c.noDeliver && Boolean(own?.socket) && transport !== undefined;
-  const r = await runner.run('session_activate', { agent: c.agent, nativeId: c.nativeId, claim });
+  const r = await runner.run('session_activate', { agent: c.agent, nativeId: c.nativeId, claim, ...(c.command === undefined ? {} : { command: c.command }) });
   if (r.id === null) return '';
   let line = '';
   if (r.switched !== null) {

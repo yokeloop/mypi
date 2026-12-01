@@ -841,6 +841,21 @@ test('pi extension marks only interactive input', async () => {
   assert.equal(pi.calls.length, before + 2);
 });
 
+test('pi extension passes an engineer command to session prompt once', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  const input = (text: string) => (pi.handlers.get('input') as unknown as (event: { text: string; source: string }) => Promise<unknown>)({ text, source: 'interactive' });
+  pi.state.key = 'MP';
+  await pi.start('startup');
+  for (const [text, command] of [['/do MP-1', ['--command', '/do MP-1']], [' Принято ', ['--command', ' Принято ']], ['привет', []]] as const) {
+    const before = pi.calls.length;
+    await input(text);
+    assert.deepEqual(pi.calls.slice(before), [
+      ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1', '--no-deliver'], { cwd: root, timeout: 2000 }],
+      ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1', ...command], { cwd: root, timeout: 5000 }]], text);
+  }
+});
+
 const delivery = ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1'], { cwd: root, timeout: 5000 }];
 const pointerAnswer = (answer: () => unknown) => (_command: string, args: string[]): unknown =>
   args.includes('--no-deliver') ? answer() : new Promise<never>(() => {});

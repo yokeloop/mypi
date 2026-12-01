@@ -40,11 +40,18 @@ function mypiFrame(text: string): boolean {
   return newline !== -1 && text.slice(0, newline) === 'Another Claude session sent a message:' && text.slice(newline + 1).trimStart().startsWith('[mypi: ');
 }
 
-export function promptInput(text: string): { nativeId: string; counted: boolean } {
+export function commandText(prompt: string): string | undefined {
+  const text = prompt.trim();
+  return text.startsWith('/') || text.toLowerCase() === 'принято' ? text : undefined;
+}
+
+export function promptInput(text: string): { nativeId: string; counted: boolean; command?: string } {
   const value = hookObject(text, ['UserPromptSubmit']);
   const source = value['source'];
   if (typeof value['prompt'] !== 'string' || (source !== undefined && typeof source !== 'string')) throw new InputError('Invalid UserPromptSubmit hook input');
-  return { nativeId: value['session_id'] as string, counted: (source === undefined || source === 'user') && !mypiFrame(value['prompt']) };
+  const counted = (source === undefined || source === 'user') && !mypiFrame(value['prompt']);
+  const command = counted ? commandText(value['prompt']) : undefined;
+  return { nativeId: value['session_id'] as string, counted, ...(command === undefined ? {} : { command }) };
 }
 
 export function stopInput(text: string): { nativeId: string; active: boolean; message: string; transcript?: string; cwd?: string; scratchpad?: string } {

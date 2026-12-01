@@ -189,7 +189,9 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
       const result = await pi.exec('node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', id, '--no-deliver'], { cwd: root, timeout: 2000 });
       if (result.code === 0 && result.killed !== true && result.stdout.startsWith('[mypi: ')) line = result.stdout.trimEnd();
     } catch { line = ''; }
-    void pi.exec('node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', id], { cwd: root, timeout: 5000 }).catch(() => undefined);
+    const typed = event.text.trim();
+    const command = typed.startsWith('/') || typed.toLowerCase() === 'принято' ? ['--command', event.text] : [];
+    void pi.exec('node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', id, ...command], { cwd: root, timeout: 5000 }).catch(() => undefined);
     if (line === '') return { action: 'continue' };
     const text = event.text.startsWith('/') ? event.text + '\n\n' + line : line + '\n\n' + event.text;
     return { action: 'transform', text, ...(event.images === undefined ? {} : { images: event.images }) };

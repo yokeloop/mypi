@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import type { AppCommand, Artifact, EventType, RecordKind, TextInput } from '../app/commands.js';
 import { RECORD_KINDS } from '../app/commands.js';
 import { readInputFile } from '../app/input-text.js';
-import { captureInput, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
+import { captureInput, commandText, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
 import { resolveApiTokensPath } from '../app/api-tokens.js';
 import { InputError } from '../shared/errors.js';
 import { PAGE_LIMIT_DEFAULT } from '../shared/page.js';
@@ -142,13 +142,18 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
     case 'session prompt': {
       const agent = required('agent');
       if (agent !== 'claude' && agent !== 'pi') throw new InputError('--agent must be claude or pi');
-      let input: { nativeId: string; counted: boolean };
+      let input: { nativeId: string; counted: boolean; command?: string };
       if (o['hook']) {
         if (agent !== 'claude') throw new InputError('--hook is only for --agent claude');
-        if (opt('native-id') !== undefined) throw new InputError('Use --hook or --native-id, not both');
+        if (opt('native-id') !== undefined || opt('command') !== undefined) throw new InputError('Use --hook or --native-id, not both');
         input = promptInput(readInputFile(0));
-      } else input = { nativeId: required('native-id'), counted: true };
-      return { name: 'session_prompt', agent, nativeId: input.nativeId, counted: input.counted, ...(o['no-deliver'] ? { noDeliver: true } : {}), ...runtime };
+      } else {
+        if (opt('command') !== undefined && agent !== 'pi') throw new InputError('--command is only for --agent pi');
+        const command = opt('command') === undefined ? undefined : commandText(opt('command')!);
+        input = { nativeId: required('native-id'), counted: true, ...(command === undefined ? {} : { command }) };
+      }
+      return { name: 'session_prompt', agent, nativeId: input.nativeId, counted: input.counted, ...(o['no-deliver'] ? { noDeliver: true } : {}),
+        ...(input.command === undefined ? {} : { command: input.command }), ...runtime };
     }
     case 'session unregister': return { name: 'session_unregister', pid: Number(required('pid')), ...runtime };
     case 'session forget': return { name: 'session_forget', key: a[0]!, ...runtime };

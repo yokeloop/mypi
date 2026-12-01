@@ -212,6 +212,10 @@ test("UserPromptSubmit input counts only the engineer's own prompt", () => {
   for (const prompt of ['[mypi: сообщение родительской сессии MP для MP-12. Ниже — поручение]\ngo', '  [mypi: MP-12 завершил ход',
     'Another Claude session sent a message:\n[mypi: сообщение …']) assert.deepEqual(promptInput(input({ prompt })), { nativeId: 'c1', counted: false }, prompt);
   assert.deepEqual(promptInput(input({ prompt: 'посмотри [mypi: x' })), { nativeId: 'c1', counted: true });
+  assert.deepEqual(promptInput(input({ prompt: ' /plan MP-1\n' })), { nativeId: 'c1', counted: true, command: '/plan MP-1' });
+  assert.deepEqual(promptInput(input({ prompt: 'Принято' })), { nativeId: 'c1', counted: true, command: 'Принято' });
+  assert.deepEqual(promptInput(input({ prompt: 'принято, но поправь' })), { nativeId: 'c1', counted: true });
+  assert.deepEqual(promptInput(input({ prompt: '/plan MP-1', source: 'system' })), { nativeId: 'c1', counted: false });
   for (const text of ['not json', input({ hook_event_name: 'Stop' }), input({ session_id: '' }), input({ prompt: 1 }), input({ source: 1 })])
     assert.throws(() => promptInput(text), (error: unknown) => error instanceof InputError && error.message === 'Invalid UserPromptSubmit hook input', text);
 });
