@@ -1,5 +1,6 @@
 import { homedir } from 'node:os';
-import type { AppCommand, Artifact, EventType, TextInput } from '../app/commands.js';
+import type { AppCommand, Artifact, EventType, RecordKind, TextInput } from '../app/commands.js';
+import { RECORD_KINDS } from '../app/commands.js';
 import { readInputFile } from '../app/input-text.js';
 import { captureInput, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
 import { resolveApiTokensPath } from '../app/api-tokens.js';
@@ -45,7 +46,19 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
         ...(opt('max-chars') === undefined ? {} : { maxChars: Number(opt('max-chars')) }),
         ...(hint === undefined ? {} : { session: hint }), caller: { pid: parentPid, ...runtime } };
     }
-    case 'journal add': return { name: 'journal_add', text: a[0]!, scope: journalScope };
+    case 'journal add': {
+      const kind = opt('kind');
+      if (kind === undefined) {
+        if (a[0] === undefined || opt('data') !== undefined) throw new InputError('journal add needs <text>, or --kind with --data');
+        return { name: 'journal_add', text: a[0], scope: journalScope };
+      }
+      if (!(RECORD_KINDS as readonly string[]).includes(kind)) throw new InputError('--kind must be one of ' + RECORD_KINDS.join(', '));
+      if (a[0] !== undefined) throw new InputError('Use <text> or --kind with --data, not both');
+      let data: unknown;
+      try { data = JSON.parse(required('data')); } catch (e) { if (e instanceof InputError) throw e; data = undefined; }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new InputError('--data must be a JSON object');
+      return { name: 'journal_record', scope: journalScope, kind: kind as RecordKind, data: data as Record<string, unknown> };
+    }
     case 'journal import': return { name: 'journal_import' };
     case 'journal read': return { name: 'journal_read', scope: o['all'] ? 'all' : journalScope,
       ...(opt('from') === undefined ? {} : { from: opt('from')! }),

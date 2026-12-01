@@ -17,7 +17,7 @@ const specs: Record<string, [number, number, string[], string[]]> = {
   warmup: [0, 0, ['scope', 'max-chars'], []],
   note: [1, 2, ['scope', 'file'], []],
   error: [2, 2, [], []],
-  'journal add': [1, 1, ['scope'], []],
+  'journal add': [0, 1, ['scope', 'kind', 'data'], []],
   'journal import': [0, 0, [], []],
   'journal read': [0, 0, ['scope', 'from', 'to', 'type', 'limit'], ['all']],
   'task create': [0, 1, ['project', 'title', 'status', 'slug', 'file', 'parent'], ['adopt-source']],

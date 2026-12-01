@@ -41,7 +41,7 @@ mypi token create <name> --permission read|write|device [--sender global|CODE] |
 mypi capture [text | --file source]
 mypi note <title> [text | --file source] [-s scope]
 mypi error <org/project> <text>
-mypi journal add <text> [-s scope] | read [-s scope | --all] [--from UTC --to UTC --type type --limit n] | import
+mypi journal add <text> [-s scope] | add --kind decision|command|stop|artifact|milestone --data <json> [-s scope] | read [-s scope | --all] [--from UTC --to UTC --type type --limit n] | import
 mypi task create [source | --file source] --title title --status code --slug slug --project org/project [--parent <key>] [--adopt-source]
 mypi task list [--project org/project --status code] | show <key>
 mypi task status <key> <code> --reason text | title <key> <title> --reason text | parent <key> <parent-key|none> --reason text

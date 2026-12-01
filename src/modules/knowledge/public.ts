@@ -2,7 +2,9 @@ import type { Scope } from '../../shared/scope.js';
 import { scopeValue } from '../../shared/scope.js';
 import { InputError } from '../../shared/errors.js';
 import { entryValue, utc, EVENT_TYPES } from './model.js';
-import type { ArtifactRef, Entry, EventType } from './model.js';
+import type { ArtifactRef, Entry, EventType, RecordKind } from './model.js';
+import { recordData, recordText } from './records.js';
+import { redactData } from './redact.js';
 import type { JournalBrowseStore, JournalStore } from './ports.js';
 export type { JournalSummaryStore } from './ports.js';
 import { matchesQuery, takePage } from '../../shared/page.js';
@@ -59,6 +61,14 @@ export function createJournal(store: JournalStore, resolve: (scope: Scope) => vo
     frozen: () => frozenArtifacts(store),
     record(scope: Scope, text: string, type: EventType = 'note', artifacts?: ArtifactRef[]): Entry {
       const entry = entryValue({ at: clock(), scope, event_type: type, text, ...(artifacts?.length ? { artifacts } : {}) });
+      resolve(entry.scope);
+      return entry;
+    },
+    recordKind(scope: Scope, kind: RecordKind, data: unknown): Entry {
+      const valid = recordData(kind, redactData(data));
+      const commit = kind === 'artifact' && typeof valid['commit'] === 'string' ? valid['commit'] : undefined;
+      const entry = entryValue({ at: clock(), scope, event_type: kind, text: recordText(kind, valid), data: valid,
+        ...(commit === undefined ? {} : { artifacts: [{ path: valid['path'], commit }] }) });
       resolve(entry.scope);
       return entry;
     },

@@ -1,10 +1,10 @@
 import type { Scope } from '../shared/scope.js';
 import type { SessionHint } from './session-input.js';
-import type { EventType } from '../modules/knowledge/public.js';
+import type { EventType, RecordKind } from '../modules/knowledge/public.js';
 import type { SessionOperationName } from './session-operations.js';
 import type { ArchiveOperationName } from './archive-operations.js';
-export { EVENT_TYPES } from '../modules/knowledge/public.js';
-export type { EventType } from '../modules/knowledge/public.js';
+export { EVENT_TYPES, RECORD_KINDS } from '../modules/knowledge/public.js';
+export type { EventType, RecordKind } from '../modules/knowledge/public.js';
 export { isRootRelativePath } from '../infrastructure/filesystem/paths.js';
 
 export type TextInput = { text: string; file?: never } | { file: string; text?: never };
@@ -24,6 +24,7 @@ export type AppCommand =
   | { name: 'org_remove'; org: string }
   | { name: 'warmup'; scope?: string; envScope?: string; maxChars?: number; session?: SessionHint; caller?: { pid: number; runtime?: string } }
   | { name: 'journal_add'; scope: ScopeInput; text: string }
+  | { name: 'journal_record'; scope: ScopeInput; kind: RecordKind; data: Record<string, unknown> }
   | { name: 'capture'; source: TextInput }
   | { name: 'note_add'; scope: ScopeInput; title: string; body: TextInput }
   | { name: 'error_add'; project: string; text: string }
@@ -74,5 +75,5 @@ export type AppCommand =
       session?: SessionHint; stateHome?: string; configHome?: string; runtime?: string; message?: string; envScope?: string };
 export type OperationName = 'project_list' | 'project_add' | 'project_update' | 'project_resolve' | 'project_remove' | 'org_remove'
   | 'status_list' | 'status_add' | 'status_rename' | 'status_terminal' | 'status_remove' | 'task_list' | 'task_show' | 'journal_read' | 'event_list'
-  | 'task_create' | 'task_status' | 'task_title' | 'task_parent' | 'task_touch' | 'task_progress' | 'journal_add' | 'context_guard' | 'context_base'
+  | 'task_create' | 'task_status' | 'task_title' | 'task_parent' | 'task_touch' | 'task_progress' | 'journal_add' | 'journal_record' | 'context_guard' | 'context_base'
   | SessionOperationName | ArchiveOperationName;
