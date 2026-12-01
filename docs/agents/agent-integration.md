@@ -49,7 +49,11 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   input) the tool emits `herdr:blocked` `{active:true,label:"mypi_ask"}` on the Pi
   extension event bus (`pi.events`) and `{active:false}` when the question ends, however
   it ends; Herdr's Pi extension shows the tab as blocked meanwhile. Without a UI nothing
-  is emitted.
+  is emitted. After an answer (an option or «Своё слово»), in a session with a key, the
+  extension runs `mypi journal add --kind decision --data <{by: engineer, question,
+  options, chosen, session}> -s <the key's scope>` and ignores its failure; a cancel
+  records nothing. On interactive input that starts with `/` or equals «принято» the
+  delivering `session prompt` call gets `--command <text>`, which journals a `command`.
   On `agent_before_settle`, when the session has a file and a registered key and the
   turn has not been continued for it yet, the extension runs
   `mypi turn check --agent pi --file <that file> --key <key> --since <leaf entry id>`
@@ -64,6 +68,10 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   output does nothing. An aborted turn skips the boundary; the flag resets on
   `agent_settled`.
   On every `agent_settled`, after the [event emit](sessions.md#events-and-parent-messages),
+  in a session with a key and a file, it runs `mypi turn record --agent pi --native-id
+  <id> --file <that file> [--since <the previous settle's leaf>]` (5 s, result ignored):
+  the CLI reads the full last reply from the file and journals it as a `stop`, with the
+  turn's home files and derive links as `artifact` records. Then,
   when its session has a file (`getSessionFile()`; none under `--no-session`) it runs
   `mypi archive capture --agent pi --file <that file>` with a 5-second limit and ignores
   its result: the file is recorded into the conversation archive from its saved offset
@@ -146,7 +154,14 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   prompt makes this session the active one of its key and takes the waiting events
   of the key to its own socket; a prompt in a mypi frame or with a `source` other
   than `user` is not counted. Its stdout is the switch pointer line or empty and
-  joins the context of the turn.
+  joins the context of the turn. A counted prompt that starts with `/` or equals
+  «принято» is journaled as a `command` record in the key's scope. A passing Stop
+  journals the full stop text, the turn's home files and derive links and the
+  engineer's `AskUserQuestion` answers (`mypi turn end`, see
+  [M1-CLI](../M1-CLI.md)); a blocked Stop journals nothing. The PostToolUse hook
+  with the matcher `AskUserQuestion` runs `mypi turn decision --hook 2>/dev/null`
+  (10 s) and journals one `decision` per answered question with the full answer; the
+  Stop journal skips a call it already recorded.
 - When the MCP tool list changes, update the allow list in the same change; a fast
   test compares them. Do not add `enableAllProjectMcpServers`,
   `enabledMcpjsonServers` or `crossSessionInbound` to the tracked settings: project

@@ -44,6 +44,10 @@ A record created when a child Session's turn that a Parent message started stops
 ## Milestone
 A Task's status change to `review`, `blocked`, `merged` or a terminal status. It becomes exactly one `milestone` Event for the Parent that last sent the Task a Parent message, else the Project chat, unless that recipient made the change itself. The Event that waits in the Queue for `/inbox` and the warmup; it is never delivered live and never starts a turn.
 
+## Journal record kinds
+The journal entries the engine writes at the moment of the fact, each with `data` by the schema of its kind and a text built from it, secrets replaced with `[redacted]`: `decision` (an answer to a question: the engineer's in full, or the lead's, the question check's or the plan gate's), `command` (the engineer's input that starts with `/` or equals «принято»), `stop` (the full text of an agent's passing stop), `artifact` (a home path, with its commit when committed, or a derive link) and `milestone` (a step of the work: plan published, PR opened, CI, stand, merged, engine updated). Written through `journal_record` (`journal add --kind`, `note` kind `record`) or by the hooks; allowed in every Scope.
+The journal record `milestone` is a step of the work and is not the Milestone Event of a status change (see Milestone): one is a journal row, the other an `events` row for a Parent.
+
 ## Parent message
 A message from a Parent to its child Session in the mypi parent-message frame (`parentFrame`: `[mypi: сообщение родительской сессии MP для MP-12. Ниже — поручение родительской сессии]`; from an Organization chat the sender is its slug). A turn it opens is a parent-started turn; only such turns create `turn_end` and `waiting` Events, addressed to the sender. Only a direct Parent writes it (send_message, `mypi send`, `/open --message`), stored as an `events` row of kind `message`; it is delivered like an Event, to a closed child once at the next `/open`, and the warmup does not show it. It is an instruction within the child's own task and permissions and never carries the engineer's authorization.
 
