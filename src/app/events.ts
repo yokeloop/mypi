@@ -11,10 +11,11 @@ import type { SessionRunner } from './session-operations.js';
 import { inputText } from './input-text.js';
 import { InputError } from '../shared/errors.js';
 import { claudeTurnPrompt } from '../infrastructure/transcript/claude-transcript.js';
-import { claudeTurnActions } from '../infrastructure/transcript/claude-turn.js';
+import { claudeTurnActions, claudeTurnJournal } from '../infrastructure/transcript/claude-turn.js';
+import { contextGit } from '../infrastructure/git/context-git.js';
 import { piTurnActions } from '../infrastructure/transcript/pi-turn.js';
 import type { TurnAction, TurnActionReader } from '../shared/turn-actions.js';
-import { saveFolder, turnFindings, turnReason } from './turn-check.js';
+import { saveFolder, turnArtifacts, turnFindings, turnReason } from './turn-check.js';
 import type { TurnContext } from './turn-check.js';
 import { frame, parentKey, parentSender, startedByParent } from '../modules/events/public.js';
 import type { TurnPromptReader } from '../modules/events/public.js';
@@ -44,7 +45,7 @@ function diskTurnContext(home: string, dirs: (string | undefined)[], cwd?: strin
 }
 
 export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: string, transports: EventTransports = {}, proc = '/proc',
-  readPrompt: TurnPromptReader = claudeTurnPrompt, readActions: TurnActionReader = claudeTurnActions
+  readPrompt: TurnPromptReader = claudeTurnPrompt, readActions: TurnActionReader = claudeTurnActions, readJournal = claudeTurnJournal
 ): Promise<{ event: number | null; delivered: number[]; reason: string | null }> {
   const session = { agent: 'claude' as const, nativeId: c.nativeId, pid: c.pid, ...(c.runtime === undefined ? {} : { runtime: c.runtime }) };
   let failure: unknown;
@@ -65,6 +66,22 @@ export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: st
   const result = await emitEvent(runner, { name: 'event_emit', kind: 'turn_end', message: c.message, session,
     ...(c.envScope === undefined ? {} : { envScope: c.envScope }),
     ...(c.transcript === undefined ? {} : { transcript: c.transcript }) }, transports, proc, readPrompt);
+  try {
+    const entries: { kind: 'decision' | 'stop' | 'artifact'; data: Record<string, unknown> }[] = [];
+    if (c.message.trim()) entries.push({ kind: 'stop', data: { text: c.message, agent: 'claude', session: c.nativeId } });
+    const journal = c.transcript === undefined ? undefined : readJournal(c.transcript);
+    if (journal !== undefined) {
+      const committed = (path: string) => { try { return contextGit(home).committed(path); } catch { return undefined; } };
+      for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir(), c.scratchpad], c.cwd), journal.published, committed)) {
+        entries.push({ kind: 'artifact', data });
+      }
+      for (const d of journal.decisions) entries.push({ kind: 'decision', data: { by: 'engineer', question: d.question, options: d.options,
+        chosen: d.chosen, session: c.nativeId, call: d.call } });
+    }
+    if (entries.length > 0) await runner.run('journal_turn', { agent: 'claude', nativeId: c.nativeId, entries });
+  } catch (error) {
+    failure ??= error;
+  }
   if (failure !== undefined) throw failure;
   return { ...result, reason: null };
 }

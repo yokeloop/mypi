@@ -12,6 +12,8 @@ import { frame, isMilestone, isParentMessage, parentFrame, parentSender, started
 import { notificationInput, stopInput } from '../../src/app/session-input.js';
 import { emitEvent, readInbox, stopOutput, turnEnd } from '../../src/app/events.js';
 import { localSessionRunner } from '../../src/app/session-operations.js';
+import type { SessionRunner } from '../../src/app/session-operations.js';
+import { claudeTurnJournal } from '../../src/infrastructure/transcript/claude-turn.js';
 import { appCommand } from '../../src/cli/app-command.js';
 import { claudeTurnPrompt } from '../../src/infrastructure/transcript/claude-transcript.js';
 import { parseCommand } from '../../src/cli/command.js';
@@ -502,4 +504,40 @@ test('inbox writes claimed_by of the calling session and NULL for an unresolved 
   insert('MP-12', 'MP', 'turn_end');
   assert.deepEqual((await readInbox(localSessionRunner(filename), { name: 'inbox', key: 'MP' })).events.map(x => x.id), [3]);
   assert.deepEqual(claims()[2], { id: 3, claimedBy: null, claimedAt: null });
+});
+
+test('a passing Stop writes the full stop text, the turn\'s artifacts and the engineer\'s answers in one journal_turn; a blocked Stop writes nothing', async t => {
+  const { dir, filename } = fixture(t);
+  const db = openDatabase(filename);
+  try {
+    db.prepare(`INSERT INTO sessions(key, scope_type, project_id, task_id, agent, native_id, device, created_at) VALUES ('MP-12', 'task',
+      (SELECT id FROM projects WHERE code = 'MP'), (SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE p.code = 'MP' AND t.number = 12),
+      'claude', 'c1', 'host', ?)`).run(at);
+  } finally { db.close(); }
+  const home = join(dir, 'home'), tmp = join(dir, 'tmp');
+  const local = localSessionRunner(filename), calls: [string, unknown][] = [];
+  const runner: SessionRunner = { ...local, run: async (name, input) => { calls.push([name, input]); return local.run(name, input); } };
+  const blocked = join(dir, 'blocked.jsonl'), passing = join(dir, 'passing.jsonl');
+  writeFileSync(blocked, turnTranscript('write-tmp', home, tmp));
+  writeFileSync(passing, turnTranscript('journal', home, tmp));
+  const message = 'Готово.\n' + 'ж'.repeat(40000);
+  const stop = { name: 'turn_end' as const, nativeId: 'c1', active: false, message, pid: 2 ** 22 + 7, runtime: join(dir, 'run'), scratchpad: tmp };
+  const withoutActions = (path: string) => ({ ...claudeTurnJournal(path)!, actions: [] });
+  assert.notEqual((await turnEnd(runner, { ...stop, transcript: blocked }, home, {}, '/proc', undefined, undefined, withoutActions)).reason, null);
+  assert.deepEqual(calls.filter(([name]) => name === 'journal_turn'), []);
+  await turnEnd(runner, { ...stop, transcript: passing }, home, {}, '/proc', undefined, undefined, withoutActions);
+  const writes = calls.filter(([name]) => name === 'journal_turn');
+  assert.deepEqual(writes, [['journal_turn', { agent: 'claude', nativeId: 'c1', entries: [
+    { kind: 'stop', data: { text: message, agent: 'claude', session: 'c1' } },
+    { kind: 'artifact', data: { url: 'https://derive.test/a/1', title: 'Plan' } },
+    { kind: 'decision', data: { by: 'engineer', question: 'Which?', options: ['A', 'B'], chosen: 'B, and my whole reasoning\nover two lines', session: 'c1', call: 'q1#0' } },
+    { kind: 'decision', data: { by: 'engineer', question: 'Second?', options: ['X'], chosen: 'X', session: 'c1', call: 'q1#1' } },
+    { kind: 'decision', data: { by: 'engineer', question: 'Name "it"?', options: ['N'], chosen: 'My own "word"', session: 'c1', call: 'q2#0' } },
+  ] }]]);
+  const journal = openDatabase(filename, true);
+  try {
+    assert.deepEqual(journal.prepare("SELECT event_type FROM knowledge_journal WHERE scope_type = 'task' AND scope_key = 'MP-12' ORDER BY id").pluck().all(),
+      ['stop', 'artifact', 'decision', 'decision', 'decision']);
+    assert.equal((journal.prepare("SELECT data_json FROM knowledge_journal WHERE event_type = 'stop'").pluck().get() as string).length > 40000, true);
+  } finally { journal.close(); }
 });
