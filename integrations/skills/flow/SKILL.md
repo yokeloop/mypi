@@ -1,12 +1,13 @@
 ---
 name: flow
-description: 'Pi only. Run one or more tasks of one registered project from the typed command to the merge and the release, one key at a time — session scope, subtasks, order, flow branch and score, reconnaissance by the scout role, the plan by the planner role on derive with «Согласовать / Правки», execution by the workflow template of the plan, review rounds, checks, the merge into the flow branch, the self-test by the tester role, the PR, the stand for the engineer and «Одобрить / Замечания / Стоп»; «Одобрить» merges the PR and runs the release procedure of the project. Every question goes through mypi_ask. Runs only when typed: "/flow <name> <KEY> [<KEY>…]", or "/flow <name>" in a project or task chat to resume.'
+description: 'Pi only. Run one or more tasks of one registered project from the typed command to the merge and the release, one key at a time — session scope, subtasks, order, flow branch and score, reconnaissance by the scout role, the plan by the planner role on derive with «Согласовать / Правки», execution by the workflow template of the plan, review rounds, checks, the merge into the flow branch, the self-test by the tester role, the PR, the stand for the engineer and «Одобрить / Замечания / Стоп»; «Одобрить» merges the PR and runs the release procedure of the project. Questions go only through mypi_ask and only for decisions of the engineer class; the lead decides the rest and reports them as принято без вас. Runs only when typed: "/flow <name> <KEY> [<KEY>…]", or "/flow <name>" in a project or task chat to resume.'
 ---
 
 # /flow in Pi — tasks of one project from the typed command to the merge and the release
 
 Read `docs/PIPELINE.md` in the engine root first: «Pi» binds the Claude pipeline to
-Pi's tools, «Where /flow waits for the engineer» lists every stop of this skill. This
+Pi's tools, «Where /flow waits for the engineer» lists every stop of this skill, which decisions
+are the engineer's and what the lead does after a compaction. This
 is the Pi counterpart of Claude's `.claude/skills/flow/SKILL.md` and keeps its rules
 unless it says otherwise. Work inline in this chat: questions reach the engineer only
 from here, through the `mypi_ask` tool; roles started with `subagent` cannot ask the
@@ -28,9 +29,10 @@ session's working directory).
   and without `async: true`, and wait for its result; never rely on `bg_wait` for a
   background child, it may return at once with «No active async runs». A role that
   asks the lead with `contact_supervisor` stays `running` and wakes this chat with
-  `subagent_supervisor_request`: answer it with `subagent_supervisor` from the
-  plan, the card and the engineer's answers, or ask the engineer through `mypi_ask`
-  first. A role's own `PI_SESSION_ID` has no scope: every role's task names the key
+  `subagent_supervisor_request`: answer it with `subagent_supervisor` yourself from
+  the plan, the card, the engineer's answers and `home/vision.md`; only a decision of
+  the engineer's class («Where /flow waits for the engineer») goes to the engineer
+  through `mypi_ask` first, the rest is recorded as «принято без вас». A role's own `PI_SESSION_ID` has no scope: every role's task names the key
   and the paths. In an interactive session a workflow run goes to the background and
   wakes this chat when it ends; its full return value is `workflow.value` in the
   `status.json` the completion notice names (`subagent({ action: "status", id: "<run
@@ -202,10 +204,13 @@ Strictly one key at a time. For each key:
    - `derive.json`, and the key's line in the score has no ` — план v<version>
      согласован` with the version of `derive.json` → step 6;
    - that mark is there → «Execution of the key».
-3. **Questions.** Each fork of the scout (`forks`) is one `mypi_ask`: `question` —
+3. **Questions.** Each fork of the scout (`forks`) of the engineer's class («Where
+   /flow waits for the engineer») is one `mypi_ask`: `question` —
    `<KEY>: <fork question>` and the fork's `why`; `options` — the fork's options in
    their order (the recommended one first). The scout's `assumptions` go to the
    planner as they are; never ask about logs, extra checks, release or merging.
+   The lead decides the other forks by `home/vision.md` and passes them to the
+   planner as decided without asking.
 4. **Plan.** `subagent({ agent: "planner", task })`. The task carries: the key, the
    project `<org>/<slug>`, the task folder, the flow worktree as the clone, the
    scout's `facts`, `localization`, `simplestPath` and `assumptions`, every fork with
@@ -216,9 +221,9 @@ Strictly one key at a time. For each key:
    Acceptance names concrete check commands that run in the worktree), and the rule
    for the first lines: the key and the title, then the general plan's URL when the
    card links one, otherwise a line saying there is no general plan. The answer
-   `{ plan, questions }`: `plan: null` → each question is one `mypi_ask` (`options`
-   and `why` as the planner gave them), then the planner runs again with every answer
-   added. Read the plan: an open question left in it, or no «Execution» section, is
+   `{ plan, questions }`: `plan: null` → each question of the engineer's class is one
+   `mypi_ask` (`options` and `why` as the planner gave them), the lead answers the
+   others itself; then the planner runs again with every answer added. Read the plan: an open question left in it, or no «Execution» section, is
    a defect — send it back once with the decisions it missed; still defective → one
    `mypi_ask` with the defect, options `Остановить`, `Опубликовать как есть`. Never
    edit `plan.md` yourself.
@@ -328,8 +333,9 @@ memory or made up.
       `ok: false`, a round has `status: null` → a key stop question with the
       literal error.
    2. `openQuestions` of the executor: a question the code answers →
-      `subagent({ agent: "investigator", task })`; any other → one `mypi_ask`
-      each. The answers go to the executor by resume, then one review round.
+      `subagent({ agent: "investigator", task })`; one of the engineer's class → one
+      `mypi_ask` each; the lead answers any other itself and records it as «принято
+      без вас». The answers go to the executor by resume, then one review round.
    3. `outsidePlan` not empty → `git -C <worktree> diff --name-only
       <base>..<head>`: a listed file that is in this diff and whose path
       `plan.md` does not name is outside the plan, a lockfile too; files already
@@ -344,9 +350,11 @@ memory or made up.
    4. `changes_required` after the second round or a later one → one `mypi_ask`
       with the blocking findings verbatim, options `Остановить (blocked)`, `Ещё
       один раунд исправлений`; the second → the findings by resume, one review
-      round, this rule again. A finding whose fix would change the plan's agreed
-      text or behaviour → one `mypi_ask` with the finding, options `Оставить по
-      плану`, `Исправить по находке`.
+      round, this rule again. A finding whose fix would change the plan's scope or
+      its Acceptance → one `mypi_ask` with the finding, options `Оставить по
+      плану`, `Исправить по находке`; a fix that changes only procedural details
+      (packages, mirrors, paths) is the lead's, recorded as «принято без вас»,
+      without a new plan version.
    5. `approved`: each advice finding that is a cheap fix inside the files and
       steps of the plan goes to the executor by resume, followed by one more review
       round; every other advice keeps `resolution: pr.md`.
@@ -381,7 +389,7 @@ memory or made up.
    task folder: `# <KEY> — доставка (поток <name>)`, the flow merge SHA and the
    branch, the plan URL, the checks with their exit codes and the tail, the review
    rounds with what each fixed, open advice, the executor's `deviations`, the
-   engineer's answers. Record by «Journal» of `docs/PIPELINE.md`:
+   engineer's answers, the section «Принято без вас». Record by «Journal» of `docs/PIPELINE.md`:
    `$BIN/mp-task progress <KEY> "Реализовано, ревью чистое, проверки зелёные: <flow merge SHA>" plan.md pr.md do-report.json review-report.json`;
    `$BIN/mp-task status <KEY> review "в потоке <name>, слито <flow merge SHA>"`;
    `$BIN/mp-home-commit <KEY> "<KEY>: merged into flow/<name>"`.
@@ -424,8 +432,10 @@ report.
    answered.
 2. **Epic acceptance**, only when a typed key is the epic and
    `$($BIN/mp-task dir <EPIC>)/research.md` has the line `**Приёмка эпика:** да:
-   <criterion>`. No `<project home>/stand.md` → one `mypi_ask`, options
-   `Остановить`, `Пропустить приёмку эпика`. Otherwise
+   <criterion>`. No `<project home>/stand.md` → one `mypi_ask` with the criterion
+   and, per option, its cost (what a stand needs prepared, how long it takes and
+   whether it touches the engineer's machine) by «Where /flow waits for the
+   engineer», options `Остановить`, `Пропустить приёмку эпика`. Otherwise
    `subagent({ agent: "tester", task })` with the criterion as its only item, the
    commit of the flow worktree's head, the stand document, the epic's folder as
    the task folder and a budget of 40 model turns; write `acceptance.md` in the
@@ -562,7 +572,7 @@ merge) → skip steps 1–3 and take the merge SHA as in step 3.
 
 The PR URL and the merge SHA; per key the review verdict and the self-test; the
 epic acceptance; the release result or «релиза нет — только мерж»; what was
-removed and what was kept; open advice; the engineer's answers; fallbacks and
+removed and what was kept; open advice; the engineer's answers; the decisions «принято без вас»; fallbacks and
 skipped base checks; and «статусы — merged; done ставит инженер» (for MP also:
 the installed engine is not updated by this run, `docs/agents/installation.md`).
 

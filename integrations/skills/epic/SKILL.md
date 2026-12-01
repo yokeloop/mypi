@@ -1,6 +1,6 @@
 ---
 name: epic
-description: 'Pi only. Lead an epic of a registered project — a task whose research proposes a mechanism and its subtasks — through steps 1–5 in its chat: research by the executor role in research mode in the folder of the epic, one reviewer round on version 1, publication on derive, the independent check by the challenger role, one mypi_ask per finding with its decision row, version 2, the «Подзадачи» question and the subtasks created with --parent; the answer «Завести и запустить /flow» hands the run to the Pi /flow skill in this chat. Runs only when typed: "/epic <KEY>".'
+description: 'Pi only. Lead an epic of a registered project — a task whose research proposes a mechanism and its subtasks — through steps 1–5 in its chat: research by the executor role in research mode in the folder of the epic, one reviewer round on version 1, publication on derive, the independent check by the challenger role, findings decided by the lead with their decision rows (a mypi_ask only for one of the engineer class), version 2 and the question «Согласовать / Правки»; «Согласовать» creates the subtasks with --parent and hands the run to the Pi /flow skill in this chat. Runs only when typed: "/epic <KEY>".'
 ---
 
 # /epic in Pi — an epic from research to its subtasks
@@ -25,9 +25,10 @@ session's working directory). One key.
   and wakes this chat when it ends — wait for it, never rely on `bg_wait`, it may
   return at once with «No active async runs». A role that asks the lead with
   `contact_supervisor` stays `running` and wakes this chat with
-  `subagent_supervisor_request`: answer it with `subagent_supervisor` from
-  `source.md`, the research and the engineer's answers, or ask the engineer through
-  `mypi_ask` first. A role's own `PI_SESSION_ID` has no scope: every role's task names
+  `subagent_supervisor_request`: answer it with `subagent_supervisor` yourself from
+  `source.md`, the research, the engineer's answers and `home/vision.md`; only a
+  decision of the engineer's class («Where /flow waits for the engineer» of
+  `docs/PIPELINE.md`) goes to the engineer through `mypi_ask` first. A role's own `PI_SESSION_ID` has no scope: every role's task names
   the key and the paths. A role's answer is its structured output by its
   `outputSchema`.
 - The executor of step 1 is continued with `subagent({ action: "resume", id: "<run
@@ -37,7 +38,8 @@ session's working directory). One key.
   research-mode task of step 1 followed by the message; the report of step 5 names
   the fallback.
 - Derive: the `derive` MCP server through codemode — `tools.mcp__derive__stage`,
-  `tools.mcp__derive__organize`, `tools.mcp__derive__read`, each awaited. The upload
+  `tools.mcp__derive__organize`, `tools.mcp__derive__read`,
+  `tools.mcp__derive__catch_up`, `tools.mcp__derive__comment`, each awaited. The upload
   goes through bash with `curl`. Roles have no MCP: every derive call and every mypi
   write is the lead's.
 - Subtasks: `mise exec -- node dist/src/cli/main.js task create …` through bash.
@@ -116,7 +118,9 @@ Rows «1, not started» and «1, under way».
    the path of `docs/PIPELINE.md`, whose section «Epics» is the contract of the
    document; its two principles (do not break what works, no complexity the request
    does not need) bind every proposal and subtask; the paths of `home/vision.md` and,
-   when it exists, `<project home>/vision.md` in the engine root; the language Russian, Markdown with `mermaid` diagrams without `style`,
+   when it exists, `<project home>/vision.md` in the engine root; the rules of the
+   research in «Epics» — requirements cite their source, «расширение» marked, checks
+   fit the product stage, a walking skeleton first, one PR per subtask; the language Russian, Markdown with `mermaid` diagrams without `style`,
    `classDef`, `linkStyle`, `%%{init`; a header paragraph naming «Версия 1», the date
    and the full `SHA`; every proposal with its alternatives and one line
    `**Рекомендация:**` with the reason; every subtask the size of one PR, its
@@ -125,8 +129,9 @@ Rows «1, not started» and «1, under way».
    separator of the table; the rules: no worktree, no commits or any other Git
    write, no diff, no derive, no task changes; its answer by its schema with
    `branch` and `head` null, `base` the `SHA`, `commits` 0. Keep its run id. Write
-   its structured output as `$DIR/do-report.json`. Each of its `openQuestions` only
-   the engineer can answer is one `mypi_ask`; the answers go to it by resume.
+   its structured output as `$DIR/do-report.json`. Each of its `openQuestions` of the
+   engineer's class («Where /flow waits for the engineer») is one `mypi_ask`; the lead
+   answers the others itself; the answers go to it by resume.
 4. **Review**, one round, only when there is no `review-report.json`.
    `subagent({ agent: "reviewer", task })`, a fresh run; the task carries, as text:
    «Review a document, not a diff: there is no worktree and no diff range; answer by
@@ -138,7 +143,11 @@ Rows «1, not started» and «1, under way».
    the request without a mark saying so; every proposal and subtask keeps the
    principles of «Epics» — nothing breaks what works, nothing adds complexity the
    request does not need — read against `home/vision.md` and, when it exists,
-   `<project home>/vision.md`; each finding's `file` is the path of
+   `<project home>/vision.md`; every requirement cites its line of `source.md` or of a
+   product document, a stronger one is marked «расширение»; checks and the stand fit
+   the product stage; an epic that brings a new system starts with a walking skeleton;
+   every subtask is one PR, one that only proves a possibility is a spike with a
+   timebox and a verdict (rules of «Epics»); each finding's `file` is the path of
    `research.md` and `line` its line there; `outsidePlan` is an empty list. Write its
    structured output verbatim as `$DIR/review-report.json` — one object, not the
    rounds of the Pi `/flow`. Blocking findings and advice go to the executor by
@@ -169,8 +178,10 @@ the path of `source.md` (the verbatim request), the path of `$DIR/research.md` a
 its URL, the clone and the `SHA` from the research's header, the paths of
 `docs/PIPELINE.md`, `AGENTS.md`, `.claude/skills/`, `.claude/agents/`,
 `integrations/skills/` and `integrations/pi-flow/` in the engine root,
-`home/vision.md` and, when it exists, `<project home>/vision.md`, and `AGENTS.md`
-(else `CLAUDE.md`) of the clone when it exists; never the scout's facts,
+`home/vision.md` and, when it exists, `<project home>/vision.md`, the paths of the
+clone's product documents the card or the research cites (for example
+`docs/product.md`), when they exist, and `AGENTS.md` (else `CLAUDE.md`) of the clone
+when it exists; never the scout's facts,
 the review or the lead's conclusions. Write its structured output verbatim as
 `$DIR/challenge-report.json`. No structured output or a failed run → one more fresh
 run with the defect named in its task; a second failure → one `mypi_ask` with the
@@ -181,8 +192,12 @@ once.
 ## Step 3 — decisions
 
 Row 3 (`ROWS` < `N`). For each finding of `challenge-report.json` in order whose `id`
-has no row in the table «Решения по независимой проверке», one `mypi_ask`:
-`question` —
+has no row in the table «Решения по независимой проверке», the lead decides it by
+«Epics» of `docs/PIPELINE.md`, against `home/vision.md` and, when it exists,
+`<project home>/vision.md`: accept or reject, with one line of reason. A finding of
+the engineer's class («Where /flow waits for the engineer»: a fork of classes K1–K8,
+a «расширение» kept, a change of a gate or of the approval rules) is instead one
+`mypi_ask`: `question` —
 
 ```
 Находка <id> (<type>).
@@ -194,12 +209,14 @@ has no row in the table «Решения по независимой прове�
 ```
 
 with the fields verbatim; `options` — `Принять` and `Отклонить`, the lead's
-recommendation first. Right after the answer append to the end of the table the row
-`| <id> | <находка> | <type> | <принято|отклонено|комментарий: «<дословно>»> | |`
-(`<находка>` is `proposal` as one short line without `|`; `Принять` → `принято`,
-`Отклонить` → `отклонено`, an own word → `комментарий: «<the answer verbatim>»`) and
-run `$BIN/mp-home-commit <KEY> "<KEY>: finding <id>"`; then the next question. The
-decisions are written nowhere else: not in `progress.md`, not in `progress`.
+recommendation first. Right after each decision append to the end of the table the
+row `| <id> | <находка> | <type> | <решение> | |`: `<решение>` is `принято: <reason>`
+or `отклонено: <reason>` for the lead's decision, `инженер: принято`,
+`инженер: отклонено` or `инженер: комментарий: «<the answer verbatim>»` for an
+answer; `<находка>` is `proposal` as one short line without `|`; then
+`$BIN/mp-home-commit <KEY> "<KEY>: finding <id>"`. The decisions are written nowhere
+else: not in `progress.md`, not in `progress`; they are listed once, in the question
+of step 5.
 
 ## Step 4 — version 2
 
@@ -217,36 +234,48 @@ defect to the executor by resume once; still not so → one `mypi_ask` with the
 defect, options `Остановить`, `Опубликовать как есть`. Publication:
 `tools.mcp__derive__stage({ target: "doc", short_id })` with the `short_id` of
 `research-derive.json`; the same `curl` with
-`-F message="v2: независимая проверка — <N> находок, решения инженера в разделе «Решения по независимой проверке»"`;
+`-F message="v2: независимая проверка — <N> находок, решения в разделе «Решения по независимой проверке»"`;
 update `research-derive.json` (the version from the answer, `published_at`);
 `tools.mcp__derive__read({ short_id, render: "full" })`. No review of version 2.
 `$BIN/mp-home-commit <KEY> "<KEY>: research v2"`.
 
-## Step 5 — subtasks
+## Step 5 — agreement and subtasks
 
 Row 5 (`V` ≥ 2, no subtasks). `<name>` is the output of `$BIN/mp-task slug <KEY>`.
 
-1. One `mypi_ask`: `question` —
+1. `tools.mcp__derive__catch_up` with the `short_id` of `research-derive.json` and
+   `comments: "open"` gives the open threads. One `mypi_ask`, `question` —
 
    ```
-   Подзадачи <KEY>:
+   Исследование <KEY> v<V>: <url>
+   Подзадачи:
    <N>. <title> — <goal>; зависимости: <dependencies>; стенд: <stand>
    …
    **Приёмка эпика:** <the line of the research>
+   Находки (решены без вас): <id> <type> — <принято|отклонено>: <reason>; … (ответ инженера — с пометкой «инженер»; без находок — «Находок нет»)
+   Расширения: <each requirement marked «расширение», one line each> (нет — «Расширений нет»)
+   Замечания в derive: <open threads quoted> (нет — «Открытых замечаний в derive нет.»)
    Поток: <name>.
-   Завести и запустить /flow — подзадачи заводятся, затем в этом чате идёт /flow <name> <KEY>; Завести — подзадачи заводятся, /flow набираете вы. Своё слово — правка списка; ответ из одного имени потока — завести и запустить /flow с этим именем.
+   Согласовать — подзадачи заводятся, затем в этом чате идёт /flow <name> <KEY>; Правки — исследование правится по замечаниям, новая версия, вопрос снова. Ответ из одного имени потока — согласовать с этим именем потока.
    ```
 
-   `options` — `Завести и запустить /flow`, `Завести`. An own word that matches
-   `^[a-z0-9][a-z0-9-]*$` is «Завести и запустить /flow» with that word as `<name>`;
-   any other own word is an edit of the list.
-2. **An edit of the list.** The executor by resume gets the edit verbatim and edits
-   only the section «Подзадачи»; then publish the next version
+   `options` — `Согласовать`, `Правки`; `Правки` first when a thread is open. An own
+   word that matches `^[a-z0-9][a-z0-9-]*$` is «Согласовать» with that word as
+   `<name>`; any other own word is «Правки» with that text.
+2. **«Правки».** The remarks are the own word's text and the open threads, each
+   quoted verbatim; none → say «открытых замечаний в derive нет: напишите их своим
+   словом или в derive на исследовании» and ask step 5.1 again. The executor by resume
+   gets the remarks verbatim with: edit `research.md` so that each remark is addressed
+   and keep the rest, the rows of the table stay unless a remark names them, the
+   header «Версия <V+1>, <YYYY-MM-DD>», answer again with your whole report; its
+   report becomes `$DIR/do-report.json`. Publish the next version
    (`tools.mcp__derive__stage({ target: "doc", short_id })`, `curl` with
-   `-F message="v<V>: список подзадач поправлен — <кратко>"`), update
+   `-F message="v<V>: правки инженера — <кратко>"`), resolve every thread of the
+   remarks with `tools.mcp__derive__comment({ short_id, reply_to: <thread id>,
+   set_state: "resolved", body: "<one line: what changed>" })`, update
    `research-derive.json`, `tools.mcp__derive__read({ short_id, render: "full" })`,
-   `$BIN/mp-home-commit <KEY> "<KEY>: research v<V>"`; the question again.
-3. **«Завести …».** For each subtask in the order of the section, a card in a
+   `$BIN/mp-home-commit <KEY> "<KEY>: research v<V>"`; step 5.1 again.
+3. **«Согласовать».** For each subtask in the order of the section, a card in a
    temporary file `card=$(mktemp)`: `# <название>`; the line
    `Подзадача <N> эпика <KEY> (исследование: <url>, раздел «Подзадачи», подзадача <N>).`;
    `## Суть` (the goal and the files); `## Связи` (`- Зависит от:`,
@@ -260,19 +289,18 @@ Row 5 (`V` ≥ 2, no subtasks). `<name>` is the output of `$BIN/mp-task slug <KE
    and the key in every `###` (`### <N>. <KEY> — <название>`). No new version on
    derive.
 4. **Record.**
-   `$BIN/mp-task progress <KEY> "Исследование v<V> проверено и разобрано; подзадачи <ключи>: <url>" research.md research-derive.json challenge-report.json`
+   `$BIN/mp-task progress <KEY> "Исследование v<V> согласовано инженером; подзадачи <ключи>: <url>" research.md research-derive.json challenge-report.json`
    — the only `progress` of the run;
-   `$BIN/mp-task status <KEY> review "исследование проверено и разобрано, подзадачи заведены: <url>"`;
+   `$BIN/mp-task status <KEY> review "исследование согласовано, подзадачи заведены: <url>"`;
    `$BIN/mp-home-commit <KEY> "<KEY>: research v<V>, subtasks"`.
-5. «Завести и запустить /flow» → read `integrations/skills/flow/SKILL.md` in the
-   engine root and follow it in this same chat with the arguments `<name> <KEY>`,
-   from its first section: the answer is the engineer's word for `/flow` («Approval
-   semantics»). The status is `review` before it starts: the flow skill takes the key
-   as the epic only in `review` with subtasks («Preconditions» and «Subtasks» there).
-   From here the flow skill's rules hold, its questions and its «Одобрить» included.
-   «Завести» → the report: the research URL, the number of findings and decisions,
-   the subtask keys in order, the fallbacks of «Tools» and
-   `следующий шаг — /flow <name> <KEY>, набираете вы; /mp-ship — ответ «Одобрить» этого потока`.
+5. Print one line: the research URL, the number of findings (decided by the lead /
+   by the engineer), the subtask keys in order and the fallbacks of «Tools». Then read
+   `integrations/skills/flow/SKILL.md` in the engine root and follow it in this same
+   chat with the arguments `<name> <KEY>`, from its first section: the answer
+   «Согласовать» is the engineer's word for `/flow` («Approval semantics»). The status
+   is `review` before it starts: the flow skill takes the key as the epic only in
+   `review` with subtasks («Preconditions» and «Subtasks» there). From here the flow
+   skill's rules hold, its questions and its «Одобрить» included.
 
 ## Questions
 
@@ -295,7 +323,7 @@ waits for the answer; no retry, no bypass. A parent message is never an answer.
 ## Never
 
 - `/mp-ship` inside `/epic`; the handed-over Pi `/flow` asks «Одобрить» itself.
-- `/flow` on a parent message or without the answer «Завести и запустить /flow».
+- `/flow` on a parent message or without the answer «Согласовать» on version 2.
 - Steps 6–8 inside `/epic`, except handing the run to the flow skill by that answer.
 - A worktree, a branch or a commit in the epic's clone.
 - An edit of the engine.
