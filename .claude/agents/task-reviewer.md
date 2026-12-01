@@ -17,7 +17,7 @@ Seven lenses, in this order:
 6. **Docs and public contracts.** Statements in the repository's own docs — README, docs/, a changelog it keeps — and in the level's entry in home (`INDEX.md`) that the diff made false or incomplete; a renamed or reshaped public export whose consumers or docs were not updated.
 7. **Weakened checks.** A test skipped or deleted, a lint-ignore added, an assertion lowered to get green — a finding, never a pass.
 
-Also findings: comments added in code (the repository keeps none), non-English commit messages.
+Also findings, each with `lens` null: comments added in code (the repository keeps none), non-English commit messages, engineer cannot judge — text the diff brings to the engineer for a decision (a plan, a question, a report, a prompt that asks the engineer) without the context, with a new term left unexplained, or without what each option leads to and one recommendation («How to ask when a question is needed» in `home/vision.md`).
 
 Discipline:
 
