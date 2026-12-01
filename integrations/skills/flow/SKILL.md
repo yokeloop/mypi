@@ -581,9 +581,9 @@ the installed engine is not updated by this run, `docs/agents/installation.md`).
 Every stop listed in «Where /flow waits for the engineer» of `docs/PIPELINE.md` and
 every question of this skill is one `mypi_ask` call: `question` — the literal output
 or finding and one line of reasoning per option; `options` — 2–4 short labels, the
-recommended one first, without «(рекомендую)» and without «Своё слово» (the tool adds
-both). Never ask in plain chat text and never two questions in one call. The run
-waits for the answer; no retry, no bypass, no weakened check in its place.
+recommended one first, without «(рекомендую)», «Не понимаю вопрос — поясни» and «Своё
+слово» (the tool adds them). Never ask in plain chat text and never two questions in
+one call. The run waits for the answer; no retry, no bypass, no weakened check in its place.
 
 A key stop question is one `mypi_ask` with the literal output and the options
 `Остановить (blocked)`, `Остановить`: the first sets `$BIN/mp-task status <KEY>
@@ -595,6 +595,10 @@ engineer has fixed its cause.
   <answer>` (with ` (своё слово)` when `custom` is true) to `progress.md` in the
   key's task folder; an answer that belongs to no key goes to «Answers» of the score.
   It is committed with the next `mp-home-commit` of the run.
+- `{ answer: null, explain: true }` → the engineer does not understand the question:
+  not an answer and not a stop. Record nothing; call `mypi_ask` again for the same
+  decision with the same options, the question rewritten in plain words by «Where
+  /flow waits for the engineer» of `docs/PIPELINE.md`.
 - `{ answer: null, cancelled: true }` → stop the run at once. The cancelled answer is
   not recorded; the only write after it is `$BIN/mp-home-commit <CODE> "flow <name>:
   stopped"`, which commits the answers already written. Report `остановлено
