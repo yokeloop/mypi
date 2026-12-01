@@ -11,6 +11,7 @@ import { InputError } from '../shared/errors.js';
 import { readWarmup, warmupScope } from './warmup.js';
 import { openTaskWorktree } from './task-worktree.js';
 import { projectGit } from '../infrastructure/git/project-git.js';
+import { contextGit } from '../infrastructure/git/context-git.js';
 import { projectFlow } from './project-flow-command.js';
 import { openSession } from './launcher.js';
 import { callerIdentity, forgetSession, listSessions, otherLiveSession, promptSession, registerSession, sessionKey, unregisterSession } from './sessions.js';
@@ -94,10 +95,11 @@ export async function executeCommand(c: AppCommand, filename: string, root?: str
   if (c.name === 'archive_import') return importArchive(archiveRunner(backend), c);
   if (c.name === 'archive_capture') return captureArchive(archiveRunner(backend), c);
   if (c.name === 'event_emit') return emitEvent(runner, c, transports);
-  if (c.name === 'turn_end') return stopOutput(await turnEnd(runner, c, root ?? defaultContextRoot(), transports));
+  if (c.name === 'turn_end') return stopOutput(await turnEnd(runner, c, root ?? defaultContextRoot(), transports, undefined, undefined, undefined, undefined,
+    path => contextGit(root ?? defaultContextRoot()).committed(path)));
   if (c.name === 'turn_check') return turnCheck(runner, c, root ?? defaultContextRoot());
   if (c.name === 'turn_decision') return turnDecision(runner, c);
-  if (c.name === 'turn_record') return turnRecord(runner, c, root ?? defaultContextRoot());
+  if (c.name === 'turn_record') return turnRecord(runner, c, root ?? defaultContextRoot(), undefined, path => contextGit(root ?? defaultContextRoot()).committed(path));
   if (c.name === 'inbox') return readInbox(runner, c);
   if (c.name === 'message_send') return sendMessage(runner, c, transports);
   if (c.name === 'project_flow') {

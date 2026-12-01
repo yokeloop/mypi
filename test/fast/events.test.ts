@@ -13,7 +13,6 @@ import { notificationInput, stopInput } from '../../src/app/session-input.js';
 import { emitEvent, readInbox, stopOutput, turnEnd } from '../../src/app/events.js';
 import { localSessionRunner } from '../../src/app/session-operations.js';
 import type { SessionRunner } from '../../src/app/session-operations.js';
-import { claudeTurnJournal } from '../../src/infrastructure/transcript/claude-turn.js';
 import { appCommand } from '../../src/cli/app-command.js';
 import { claudeTurnPrompt } from '../../src/infrastructure/transcript/claude-transcript.js';
 import { parseCommand } from '../../src/cli/command.js';
@@ -522,13 +521,14 @@ test('a passing Stop writes the full stop text, the turn\'s artifacts and the en
   writeFileSync(passing, turnTranscript('journal', home, tmp));
   const message = 'Готово.\n' + 'ж'.repeat(40000);
   const stop = { name: 'turn_end' as const, nativeId: 'c1', active: false, message, pid: 2 ** 22 + 7, runtime: join(dir, 'run'), scratchpad: tmp };
-  const withoutActions = (path: string) => ({ ...claudeTurnJournal(path)!, actions: [] });
-  assert.notEqual((await turnEnd(runner, { ...stop, transcript: blocked }, home, {}, '/proc', undefined, undefined, withoutActions)).reason, null);
+  const commit = 'c'.repeat(40), committed = (path: string) => path.endsWith('plan.md') ? commit : undefined;
+  assert.notEqual((await turnEnd(runner, { ...stop, transcript: blocked }, home, {}, '/proc', undefined, undefined, undefined, committed)).reason, null);
   assert.deepEqual(calls.filter(([name]) => name === 'journal_turn'), []);
-  await turnEnd(runner, { ...stop, transcript: passing }, home, {}, '/proc', undefined, undefined, withoutActions);
+  await turnEnd(runner, { ...stop, transcript: passing }, home, {}, '/proc', undefined, undefined, undefined, committed);
   const writes = calls.filter(([name]) => name === 'journal_turn');
   assert.deepEqual(writes, [['journal_turn', { agent: 'claude', nativeId: 'c1', entries: [
     { kind: 'stop', data: { text: message, agent: 'claude', session: 'c1' } },
+    { kind: 'artifact', data: { path: 'projects/one/project/tasks/MP-12-scoped-warmup/plan.md', commit } },
     { kind: 'artifact', data: { url: 'https://derive.test/a/1', title: 'Plan' } },
     { kind: 'decision', data: { by: 'engineer', question: 'Which?', options: ['A', 'B'], chosen: 'B, and my whole reasoning\nover two lines', session: 'c1', call: 'q1#0' } },
     { kind: 'decision', data: { by: 'engineer', question: 'Second?', options: ['X'], chosen: 'X', session: 'c1', call: 'q1#1' } },
@@ -537,7 +537,7 @@ test('a passing Stop writes the full stop text, the turn\'s artifacts and the en
   const journal = openDatabase(filename, true);
   try {
     assert.deepEqual(journal.prepare("SELECT event_type FROM knowledge_journal WHERE scope_type = 'task' AND scope_key = 'MP-12' ORDER BY id").pluck().all(),
-      ['stop', 'artifact', 'decision', 'decision', 'decision']);
+      ['stop', 'artifact', 'artifact', 'decision', 'decision', 'decision']);
     assert.equal((journal.prepare("SELECT data_json FROM knowledge_journal WHERE event_type = 'stop'").pluck().get() as string).length > 40000, true);
   } finally { journal.close(); }
 });

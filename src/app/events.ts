@@ -12,7 +12,6 @@ import { inputText } from './input-text.js';
 import { InputError } from '../shared/errors.js';
 import { claudeTurnPrompt } from '../infrastructure/transcript/claude-transcript.js';
 import { claudeTurnActions, claudeTurnJournal } from '../infrastructure/transcript/claude-turn.js';
-import { contextGit } from '../infrastructure/git/context-git.js';
 import { piTurnActions, piTurnJournal } from '../infrastructure/transcript/pi-turn.js';
 import type { TurnAction, TurnActionReader } from '../shared/turn-actions.js';
 import { saveFolder, turnArtifacts, turnFindings, turnReason } from './turn-check.js';
@@ -38,6 +37,12 @@ export async function emitEvent(runner: SessionRunner, c: Of<'event_emit'>, tran
   return { event: result.event, delivered: await deliverPending(runner, result.to!, c.runtime ?? c.session?.runtime, transports, proc) };
 }
 
+type Committed = (path: string) => string | undefined;
+
+function quiet(committed: Committed): Committed {
+  return path => { try { return committed(path); } catch { return undefined; } };
+}
+
 function diskTurnContext(home: string, dirs: (string | undefined)[], cwd?: string): TurnContext {
   return { home, tmp: [...new Set(dirs.filter(d => d !== undefined).map(d => resolve(d)))], ...(cwd === undefined ? {} : { cwd }),
     read: path => { try { return readFileSync(path, 'utf8'); } catch { return undefined; } },
@@ -45,7 +50,8 @@ function diskTurnContext(home: string, dirs: (string | undefined)[], cwd?: strin
 }
 
 export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: string, transports: EventTransports = {}, proc = '/proc',
-  readPrompt: TurnPromptReader = claudeTurnPrompt, readActions: TurnActionReader = claudeTurnActions, readJournal = claudeTurnJournal
+  readPrompt: TurnPromptReader = claudeTurnPrompt, readActions: TurnActionReader = claudeTurnActions, readJournal = claudeTurnJournal,
+  committed: Committed = () => undefined
 ): Promise<{ event: number | null; delivered: number[]; reason: string | null }> {
   const session = { agent: 'claude' as const, nativeId: c.nativeId, pid: c.pid, ...(c.runtime === undefined ? {} : { runtime: c.runtime }) };
   let failure: unknown;
@@ -71,8 +77,7 @@ export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: st
     if (c.message.trim()) entries.push({ kind: 'stop', data: { text: c.message, agent: 'claude', session: c.nativeId } });
     const journal = c.transcript === undefined ? undefined : readJournal(c.transcript);
     if (journal !== undefined) {
-      const committed = (path: string) => { try { return contextGit(home).committed(path); } catch { return undefined; } };
-      for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir(), c.scratchpad], c.cwd), journal.published, committed)) {
+      for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir(), c.scratchpad], c.cwd), journal.published, quiet(committed))) {
         entries.push({ kind: 'artifact', data });
       }
       for (const d of journal.decisions) entries.push({ kind: 'decision', data: { by: 'engineer', question: d.question, options: d.options,
@@ -92,13 +97,13 @@ export async function turnDecision(runner: SessionRunner, c: Of<'turn_decision'>
   return '';
 }
 
-export async function turnRecord(runner: SessionRunner, c: Of<'turn_record'>, home: string, readJournal = piTurnJournal): Promise<string> {
+export async function turnRecord(runner: SessionRunner, c: Of<'turn_record'>, home: string, readJournal = piTurnJournal,
+  committed: Committed = () => undefined): Promise<string> {
   const journal = readJournal(c.file, c.since);
   if (journal === undefined) return '';
   const entries: { kind: 'stop' | 'artifact'; data: Record<string, unknown> }[] = [];
   if (journal.stop.trim()) entries.push({ kind: 'stop', data: { text: journal.stop, agent: 'pi', session: c.nativeId } });
-  const committed = (path: string) => { try { return contextGit(home).committed(path); } catch { return undefined; } };
-  for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir()]), journal.published, committed)) entries.push({ kind: 'artifact', data });
+  for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir()]), journal.published, quiet(committed))) entries.push({ kind: 'artifact', data });
   if (entries.length > 0) await runner.run('journal_turn', { agent: 'pi', nativeId: c.nativeId, entries });
   return '';
 }
