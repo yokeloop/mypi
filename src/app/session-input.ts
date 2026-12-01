@@ -1,4 +1,5 @@
 import { InputError } from '../shared/errors.js';
+import { EXPLAIN_OPTION } from '../shared/turn-actions.js';
 import type { TurnDecision } from '../shared/turn-actions.js';
 
 export type SessionHint = { agent: 'claude' | 'pi'; nativeId: string; pid: number; runtime?: string };
@@ -79,7 +80,7 @@ export function decisionInput(text: string): { nativeId: string; decisions: Turn
     if (typeof q !== 'object' || q === null) return;
     const { question, options } = q as { question?: unknown; options?: unknown };
     const chosen = typeof question === 'string' ? (answers as Record<string, unknown>)[question] : undefined;
-    if (typeof question !== 'string' || typeof chosen !== 'string') return;
+    if (typeof question !== 'string' || typeof chosen !== 'string' || chosen === EXPLAIN_OPTION) return;
     const labels = Array.isArray(options) ? options.flatMap(o => typeof o === 'object' && o !== null && typeof o.label === 'string' ? [o.label as string] : []) : [];
     decisions.push({ call: id + '#' + index, question, options: labels, chosen });
   });

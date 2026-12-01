@@ -1,3 +1,4 @@
+import { EXPLAIN_OPTION } from '../../shared/turn-actions.js';
 import type { Published, TurnAction, TurnActionReader, TurnDecision } from '../../shared/turn-actions.js';
 import { claudeTurnTail } from './claude-transcript.js';
 
@@ -112,7 +113,7 @@ export function claudeTurnJournal(path: string): { actions: TurnAction[]; publis
         const { question, options } = q as { question?: unknown; options?: unknown };
         if (typeof question !== 'string') return;
         const chosen = answers.get(question);
-        if (chosen === undefined) return;
+        if (chosen === undefined || chosen === EXPLAIN_OPTION) return;
         const labels = Array.isArray(options) ? options.flatMap(o => typeof o === 'object' && o !== null && typeof o.label === 'string' ? [o.label as string] : []) : [];
         decisions.push({ call: id + '#' + index, question, options: labels, chosen });
       });

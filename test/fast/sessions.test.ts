@@ -223,8 +223,8 @@ test("UserPromptSubmit input counts only the engineer's own prompt", () => {
 test('PostToolUse input gives one decision per answered question with the full answer; another tool or no answers gives none', () => {
   const input = (extra: Record<string, unknown> = {}) => JSON.stringify({ hook_event_name: 'PostToolUse', session_id: 'c1', tool_name: 'AskUserQuestion',
     tool_use_id: 'tu1', tool_input: { questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }, { question: 'Unanswered?', options: [] },
-      { question: 'Own?', options: [{ label: 'X' }] }] },
-    tool_response: { answers: { 'Which?': 'B', 'Own?': 'Своё слово целиком,\nв две строки' } }, ...extra });
+      { question: 'Own?', options: [{ label: 'X' }] }, { question: 'Unclear?', options: [{ label: 'Y' }, { label: 'Не понимаю вопрос — поясни' }] }] },
+    tool_response: { answers: { 'Which?': 'B', 'Own?': 'Своё слово целиком,\nв две строки', 'Unclear?': 'Не понимаю вопрос — поясни' } }, ...extra });
   assert.deepEqual(decisionInput(input()), { nativeId: 'c1', decisions: [
     { call: 'tu1#0', question: 'Which?', options: ['A', 'B'], chosen: 'B' },
     { call: 'tu1#2', question: 'Own?', options: ['X'], chosen: 'Своё слово целиком,\nв две строки' }] });
