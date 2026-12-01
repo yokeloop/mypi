@@ -67,6 +67,7 @@ export type AppCommand =
       transcript?: string; cwd?: string; scratchpad?: string }
   | { name: 'turn_check'; agent: 'pi'; file: string; key: string; since?: string }
   | { name: 'turn_decision'; agent: 'claude'; nativeId: string; decisions: TurnDecision[] }
+  | { name: 'turn_record'; agent: 'pi'; nativeId: string; file: string; since?: string }
   | { name: 'event_list'; to?: string; from?: string; kind?: 'turn_end' | 'waiting' | 'milestone' | 'message'; delivered?: boolean; q?: string; before?: number; limit: number }
   | { name: 'inbox'; key?: string; session?: SessionHint; envScope?: string }
   | { name: 'message_send'; key: string; body: TextInput; session?: SessionHint; envScope?: string; runtime?: string }

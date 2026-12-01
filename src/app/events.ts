@@ -13,7 +13,7 @@ import { InputError } from '../shared/errors.js';
 import { claudeTurnPrompt } from '../infrastructure/transcript/claude-transcript.js';
 import { claudeTurnActions, claudeTurnJournal } from '../infrastructure/transcript/claude-turn.js';
 import { contextGit } from '../infrastructure/git/context-git.js';
-import { piTurnActions } from '../infrastructure/transcript/pi-turn.js';
+import { piTurnActions, piTurnJournal } from '../infrastructure/transcript/pi-turn.js';
 import type { TurnAction, TurnActionReader } from '../shared/turn-actions.js';
 import { saveFolder, turnArtifacts, turnFindings, turnReason } from './turn-check.js';
 import type { TurnContext } from './turn-check.js';
@@ -89,6 +89,17 @@ export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: st
 export async function turnDecision(runner: SessionRunner, c: Of<'turn_decision'>): Promise<string> {
   if (c.decisions.length > 0) await runner.run('journal_turn', { agent: c.agent, nativeId: c.nativeId, entries: c.decisions.map(d => ({ kind: 'decision',
     data: { by: 'engineer', question: d.question, options: d.options, chosen: d.chosen, session: c.nativeId, call: d.call } })) });
+  return '';
+}
+
+export async function turnRecord(runner: SessionRunner, c: Of<'turn_record'>, home: string, readJournal = piTurnJournal): Promise<string> {
+  const journal = readJournal(c.file, c.since);
+  if (journal === undefined) return '';
+  const entries: { kind: 'stop' | 'artifact'; data: Record<string, unknown> }[] = [];
+  if (journal.stop.trim()) entries.push({ kind: 'stop', data: { text: journal.stop, agent: 'pi', session: c.nativeId } });
+  const committed = (path: string) => { try { return contextGit(home).committed(path); } catch { return undefined; } };
+  for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir()]), journal.published, committed)) entries.push({ kind: 'artifact', data });
+  if (entries.length > 0) await runner.run('journal_turn', { agent: 'pi', nativeId: c.nativeId, entries });
   return '';
 }
 

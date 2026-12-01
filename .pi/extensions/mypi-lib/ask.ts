@@ -165,7 +165,8 @@ function askComponent(question: string, list: string[], tui: AskTui, theme: AskT
   };
 }
 
-export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: AskEvents }): void {
+export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: AskEvents },
+  onAnswer?: (d: { question: string; options: string[]; answer: string }) => Promise<void>): void {
   pi.registerTool({
     name: 'mypi_ask',
     label: 'mypi ask',
@@ -210,8 +211,11 @@ export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: As
         const index = list.indexOf(choice);
         if (index === list.length - 1) {
           const typed = (await ctx.ui.input(OWN_WORD + ':', undefined, { signal }))?.trim();
-          return typed ? done({ answer: typed, custom: true }) : cancelled;
+          if (!typed) return cancelled;
+          await onAnswer?.({ question: params.question, options: params.options, answer: typed }).catch(() => undefined);
+          return done({ answer: typed, custom: true });
         }
+        await onAnswer?.({ question: params.question, options: params.options, answer: params.options[index]! }).catch(() => undefined);
         return done({ answer: params.options[index]!, custom: false });
       } finally {
         blocked({ active: false });

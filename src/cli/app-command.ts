@@ -202,6 +202,11 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
       const input = decisionInput(readInputFile(0));
       return { name: 'turn_decision', agent: 'claude', nativeId: input.nativeId, decisions: input.decisions };
     }
+    case 'turn record': {
+      if (required('agent') !== 'pi') throw new InputError('--agent must be pi');
+      return { name: 'turn_record', agent: 'pi', nativeId: required('native-id'), file: required('file'),
+        ...(opt('since') === undefined ? {} : { since: opt('since')! }) };
+    }
     case 'archive capture': {
       const agent = required('agent');
       if (agent !== 'claude' && agent !== 'pi') throw new InputError('--agent must be claude or pi');

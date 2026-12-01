@@ -60,6 +60,12 @@ function clip(text: string): string {
   return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
+function scopeReference(key: string): string {
+  if (/^[A-Z]+-[1-9][0-9]*$/.test(key)) return 'task:' + key;
+  if (/^[A-Z]+$/.test(key)) return 'project:' + key;
+  return key === 'global' ? 'global' : 'org:' + key;
+}
+
 export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runtime: string | undefined, pid = process.pid,
   runCli: RunCli = unavailable, now: () => number = Date.now): void {
   const server = join(root, 'dist/src/mcp/main.js');
@@ -225,6 +231,7 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
   });
   pi.on('agent_settled', async (_event, ctx) => {
     reminded = false;
+    const from = since;
     since = ctx.sessionManager.getLeafId() ?? undefined;
     const report = parentTurn, reply = last, to = parentFrom;
     parentTurn = false;
@@ -234,6 +241,8 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
       '--message=' + clip(reply)], { cwd: root, timeout: 5000 })
       .catch(() => undefined);
     const file = ctx.sessionManager.getSessionFile();
+    if (key !== undefined && registered !== undefined && file) await pi.exec('node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', registered,
+      '--file', file, ...(from === undefined ? [] : ['--since', from])], { cwd: root, timeout: 5000 }).catch(() => undefined);
     if (file) await pi.exec('node', [cli, 'archive', 'capture', '--agent', 'pi', '--file', file], { cwd: root, timeout: 5000 })
       .catch(() => undefined);
   });
@@ -322,5 +331,9 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
       pi.sendUserMessage(('/skill:epic ' + args.trim()).trim(), { expandPromptTemplates: true });
     },
   });
-  registerAsk(pi);
+  registerAsk(pi, async d => {
+    if (key === undefined || registered === undefined) return;
+    await pi.exec('node', [cli, 'journal', 'add', '--kind', 'decision', '--data', JSON.stringify({ by: 'engineer', question: d.question, options: d.options,
+      chosen: d.answer, session: registered }), '-s', scopeReference(key)], { cwd: root, timeout: 5000 });
+  });
 }
