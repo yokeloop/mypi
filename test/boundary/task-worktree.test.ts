@@ -251,7 +251,13 @@ test('project flow --question-check-threshold writes that field into flow.json a
   assert.deepEqual([written.questionCheckThreshold, written.mergeMethod, written.release], [0.5, 'squash', 'docs/RELEASE.md']);
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { release: 'docs/RELEASE.md', mergeMethod: 'squash', questionCheckThreshold: 0.5 });
   assert.equal(git('-C', root, 'log', '-1', '--format=%s'), 'Set questionCheckThreshold of MP to 0.5');
+  const kept = readFileSync(file, 'utf8');
   await assert.rejects(set('MP', '1.5'), /questionCheckThreshold must be a number from 0 to 1/);
   await assert.rejects(set('MP', 'x'), /--question-check-threshold must be a number from 0 to 1/);
+  assert.equal(readFileSync(file, 'utf8'), kept);
+  writeFlow(root, '{"preset":"gitflow"}');
+  await assert.rejects(set('MP', '0.8'), /Invalid flow .*flow\.json: unknown field preset/);
+  assert.equal(readFileSync(file, 'utf8'), '{"preset":"gitflow"}');
+  writeFlow(root, kept);
   assert.equal((await run(parseCommand(['project', 'flow', 'MP']), filename, root) as { questionCheckThreshold: number }).questionCheckThreshold, 0.5);
 });
