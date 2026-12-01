@@ -6,7 +6,7 @@ import type { CheckoutPaths, ProjectStore } from './ports.js';
 
 export type { Project, ProjectScope } from './model.js';
 export { parseIdentity, validSlug } from './model.js';
-export { parseFlow, taskBranchName, validBranchName, DEFAULT_TASK_BRANCH } from './flow.js';
+export { parseFlow, taskBranchName, validBranchName, DEFAULT_TASK_BRANCH, DEFAULT_QUESTION_CHECK_THRESHOLD } from './flow.js';
 export type { ProjectFlow, MergeMethod } from './flow.js';
 export { LOCAL_REPOSITORY, validateRepository, checkoutTarget, cloneStaging, stagingPid, noRepositoryError, planCheckout } from './repository.js';
 export type { CheckoutState } from './repository.js';
