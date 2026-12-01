@@ -335,7 +335,8 @@ test('pi extension continues the turn once with the save check and reports the f
   end('final');
   assert.equal(await before(), undefined);
   await settle();
-  assert.deepEqual(pi.calls.slice(from), [check('--since', 'e9'), emit('--message=final'), capture(file)]);
+  assert.deepEqual(pi.calls.slice(from), [check('--since', 'e9'), emit('--message=final'),
+    ['node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', 's1', '--file', file, '--since', 'e9'], { cwd: root, timeout: 5000 }], capture(file)]);
 
   const keyless = stub();
   install(keyless.api, root, serve, undefined);
@@ -372,6 +373,7 @@ test('pi extension emits no events without a registered key', async () => {
 
 test('pi extension captures the session file into the archive after every settled turn and runs nothing without one', async t => {
   const capture = (file: string) => ['node', [cli, 'archive', 'capture', '--agent', 'pi', '--file', file], { cwd: root, timeout: 5000 }];
+  const record = (file: string) => ['node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', 's1', '--file', file], { cwd: root, timeout: 5000 }];
   const pi = stub();
   const settle = () => pi.handlers.get('agent_settled')!(undefined, pi.ctx);
   install(pi.api, root, serve, undefined);
@@ -384,9 +386,9 @@ test('pi extension captures the session file into the archive after every settle
   assert.deepEqual(pi.calls.slice(before), []);
   const file = pi.state.file = '/s/2026-11-07T10-00-00-000Z_s1.jsonl';
   await settle();
-  assert.deepEqual(pi.calls.slice(before), [capture(file)]);
+  assert.deepEqual(pi.calls.slice(before), [record(file), capture(file)]);
   await settle();
-  assert.deepEqual(pi.calls.slice(before), [capture(file), capture(file)]);
+  assert.deepEqual(pi.calls.slice(before), [record(file), capture(file), record(file), capture(file)]);
   pi.state.result = () => { throw new Error('spawn node ENOENT'); };
   await settle();
   assert.deepEqual(pi.calls.at(-1), capture(file));
@@ -403,7 +405,8 @@ test('pi extension captures the session file into the archive after every settle
   await settled();
   parent.handlers.get('agent_end')!({ messages: [{ role: 'assistant', content: [{ type: 'text', text: 'done' }] }] }, parent.ctx);
   await parent.handlers.get('agent_settled')!(undefined, parent.ctx);
-  assert.deepEqual(parent.calls.slice(-2), [['node', [cli, 'event', 'emit', '--from', 'MP-12', '--to', 'MP', '--message=done'], { cwd: root, timeout: 5000 }], capture(file)]);
+  assert.deepEqual(parent.calls.slice(-3), [['node', [cli, 'event', 'emit', '--from', 'MP-12', '--to', 'MP', '--message=done'], { cwd: root, timeout: 5000 }],
+    record(file), capture(file)]);
 
   const keyless = stub();
   install(keyless.api, root, serve, undefined);
@@ -414,6 +417,56 @@ test('pi extension captures the session file into the archive after every settle
   await keyless.handlers.get('agent_settled')!(undefined, keyless.ctx);
   assert.deepEqual(keyless.calls.at(-1), capture(file));
   assert(keyless.calls.every(call => (call[1] as string[])[1] !== 'event'));
+});
+
+test('pi extension records the turn on every settle with the previous since', async () => {
+  const file = '/s/2026-11-07T10-00-00-000Z_s1.jsonl';
+  const record = (...since: string[]) => ['node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', 's1', '--file', file, ...since], { cwd: root, timeout: 5000 }];
+  const records = (calls: unknown[][]) => calls.filter(call => (call[1] as string[])[1] === 'turn' && (call[1] as string[])[2] === 'record');
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  pi.state.file = file;
+  await pi.start('startup');
+  const settle = () => pi.handlers.get('agent_settled')!(undefined, pi.ctx);
+  pi.state.leaf = 'e3';
+  await settle();
+  pi.state.leaf = 'e8';
+  await settle();
+  await settle();
+  assert.deepEqual(records(pi.calls), [record(), record('--since', 'e3'), record('--since', 'e8')]);
+  const keyless = stub();
+  install(keyless.api, root, serve, undefined);
+  keyless.state.result = (_command, args) => args[1] === 'session' ? { code: 1, killed: false, stdout: '', stderr: 'failed\n' }
+    : { code: 0, killed: false, stdout: '# mypi warmup: global\n', stderr: '' };
+  keyless.state.file = file;
+  await keyless.start('startup');
+  await keyless.handlers.get('agent_settled')!(undefined, keyless.ctx);
+  assert.deepEqual(records(keyless.calls), []);
+});
+
+test('pi extension mypi_ask records the engineer\'s answer as a decision', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  await pi.start('startup');
+  const tool = pi.tools.get('mypi_ask');
+  const ask = async (answers: (string | undefined)[]) => {
+    const ctx = { hasUI: true, ui: { async select() { return answers.shift(); }, async input() { return answers.shift(); } } };
+    const before = pi.calls.length;
+    const result = await tool.execute('call-1', { question: 'Q?\n\nWhy.', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx);
+    return { result, calls: pi.calls.slice(before) };
+  };
+  const decision = (chosen: string) => ['node', [cli, 'journal', 'add', '--kind', 'decision', '--data',
+    JSON.stringify({ by: 'engineer', question: 'Q?\n\nWhy.', options: ['A', 'B'], chosen, session: 's1' }), '-s', 'task:MP-12'], { cwd: root, timeout: 5000 }];
+  const own = 'Своё решение целиком: ' + 'слово '.repeat(200).trim();
+  const typed = await ask(['Своё слово', own]);
+  assert.deepEqual(typed.result.details, { answer: own, custom: true });
+  assert.deepEqual(typed.calls, [decision(own)]);
+  assert.deepEqual((await ask(['B'])).calls, [decision('B')]);
+  assert.deepEqual((await ask([undefined])).calls, []);
+  pi.state.result = () => { throw new Error('spawn node ENOENT'); };
+  assert.deepEqual((await ask(['A (рекомендую)'])).result.details, { answer: 'A', custom: false });
 });
 
 test('pi extension /open runs mypi open and notifies its result', async () => {
@@ -839,6 +892,21 @@ test('pi extension marks only interactive input', async () => {
     ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1'], { cwd: root, timeout: 5000 }]]);
   for (const source of ['extension', 'rpc']) assert.deepEqual(await input(source), { action: 'continue' });
   assert.equal(pi.calls.length, before + 2);
+});
+
+test('pi extension passes an engineer command to session prompt once', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  const input = (text: string) => (pi.handlers.get('input') as unknown as (event: { text: string; source: string }) => Promise<unknown>)({ text, source: 'interactive' });
+  pi.state.key = 'MP';
+  await pi.start('startup');
+  for (const [text, command] of [['/do MP-1', ['--command', '/do MP-1']], [' Принято ', ['--command', ' Принято ']], ['привет', []]] as const) {
+    const before = pi.calls.length;
+    await input(text);
+    assert.deepEqual(pi.calls.slice(before), [
+      ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1', '--no-deliver'], { cwd: root, timeout: 2000 }],
+      ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1', ...command], { cwd: root, timeout: 5000 }]], text);
+  }
 });
 
 const delivery = ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1'], { cwd: root, timeout: 5000 }];

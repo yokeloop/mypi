@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import type { TurnAction } from '../../shared/turn-actions.js';
+import type { Published, TurnAction } from '../../shared/turn-actions.js';
 import { walkRecords } from './archive-read.js';
 
 const literal = /\/tmp\/[\w./-]+\.(?:md|html)(?![\w./-])/gi;
@@ -24,7 +24,7 @@ function literals(code: string, cwd: string | undefined): TurnAction[] {
   return [...new Set(code.match(literal) ?? [])].map(path => ({ kind: 'write', path, ...at }));
 }
 
-export function piTurnActions(path: string, since?: string): TurnAction[] | undefined {
+function turnMessages(path: string, since?: string): { cwd: string | undefined; messages: Record<string, unknown>[] } | undefined {
   if (!existsSync(path)) return undefined;
   let cwd: string | undefined, started = since === undefined;
   const messages: Record<string, unknown>[] = [];
@@ -39,7 +39,10 @@ export function piTurnActions(path: string, since?: string): TurnAction[] | unde
     }
     if (r.type === 'message' && isObject(r.message)) messages.push(r.message);
   });
-  if (!started) return undefined;
+  return started ? { cwd, messages } : undefined;
+}
+
+function actionsOf(messages: Record<string, unknown>[], cwd: string | undefined): TurnAction[] {
   const nested = new Map<string, { calls: unknown[]; complete: boolean }>();
   for (const message of messages) {
     if (message.role !== 'toolResult' || typeof message.toolCallId !== 'string') continue;
@@ -75,4 +78,36 @@ export function piTurnActions(path: string, since?: string): TurnAction[] | unde
     }
   }
   return actions;
+}
+
+function texts(content: unknown): string {
+  return (Array.isArray(content) ? content : []).filter(part => isObject(part) && part.type === 'text' && typeof part.text === 'string')
+    .map(part => (part as { text: string }).text).join('\n');
+}
+
+export function piTurnActions(path: string, since?: string): TurnAction[] | undefined {
+  const turn = turnMessages(path, since);
+  return turn === undefined ? undefined : actionsOf(turn.messages, turn.cwd);
+}
+
+export function piTurnJournal(path: string, since?: string): { actions: TurnAction[]; published: Published[]; stop: string } | undefined {
+  const turn = turnMessages(path, since);
+  if (turn === undefined) return undefined;
+  const results = new Map<string, string>();
+  for (const message of turn.messages) {
+    if (message.role === 'toolResult' && typeof message.toolCallId === 'string') results.set(message.toolCallId, texts(message.content));
+  }
+  const published: Published[] = [];
+  for (const message of turn.messages) {
+    if (message.role !== 'assistant' || !Array.isArray(message.content)) continue;
+    for (const part of message.content) {
+      if (!isObject(part) || part.type !== 'toolCall' || part.name !== 'mcp__derive__publish' || typeof part.id !== 'string') continue;
+      let url: unknown;
+      try { url = (JSON.parse(results.get(part.id) ?? '') as { url?: unknown }).url; } catch { url = undefined; }
+      const title = isObject(part.arguments) && typeof part.arguments.title === 'string' ? { title: part.arguments.title } : {};
+      if (typeof url === 'string' && /^https?:\/\//.test(url)) published.push({ url, ...title });
+    }
+  }
+  const last = turn.messages.filter(message => message.role === 'assistant').at(-1);
+  return { actions: actionsOf(turn.messages, turn.cwd), published, stop: last === undefined ? '' : texts(last.content) };
 }

@@ -53,6 +53,7 @@ Arguments are strict, including nested fields. Context scopes: global/org/projec
 task scope is supported for journal; warmup takes a scope key string (below). Journal read also accepts
 explicit `"all"`. A project scope key is its code; task_create.project is org/project
 (required; standalone REQ records are legacy). Do not invent an org/task reassignment command.
+`note` kind `record` takes `scope`, `type` (`decision`, `command`, `stop`, `artifact` or `milestone`) and `data` by the schema of the type (decision `{by: engineer|lead|question_check|plan_gate, question, options, chosen, reason?, session?, call?}`, milestone `{what, link?}`); it runs `journal_record`, which replaces secrets with `[redacted]`, builds the text from `data` and returns the id.
 TextInput is exactly `{text}` or `{file:absolutePath}`; BOM/CRLF are preserved.
 Context paths are home-relative; progress artifact paths are task-directory-relative.
 `context_read` takes an optional `revision` (full home commit SHA) to read the version a
@@ -117,7 +118,7 @@ address, `--listen`, port and token file. Every request carries
   `Content-Type: application/json`.
 - Tools: a read token sees `task_list`, `task_show`, `journal`, `context_read` and
   `projects` (`list`, `flow`); a write token also sees `task_create`, `task_update`
-  (without `artifacts`), `note` (only `kind: journal`) and `send_message`. A write
+  (without `artifacts`), `note` (only `kind: journal` and `kind: record`) and `send_message`. A write
   called with a read token is refused with `This token is read-only`. Text inputs are
   `{text}` only. There is no `warmup`, `inbox`, `sessions`, `open_session`, `events`,
   `archive_search`, `archive_show`, `context_write`, `projects` add/update/resolve or maintenance.

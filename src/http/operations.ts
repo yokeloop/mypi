@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENT_TYPES } from '../app/commands.js';
+import { EVENT_TYPES, RECORD_KINDS } from '../app/commands.js';
 import type { OperationName } from '../app/commands.js';
 import { ApiError } from './validate.js';
 
@@ -43,13 +43,16 @@ export const operationInputs = {
   task_touch: z.strictObject({ key: text }),
   task_progress: z.strictObject({ key: text, text, artifacts: z.array(text).optional(), commit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/).optional() }),
   journal_add: z.strictObject({ scope: scopeInput, text }),
+  journal_record: z.strictObject({ scope: scopeInput, kind: z.enum(RECORD_KINDS), data: z.record(z.string(), z.unknown()) }),
   context_guard: z.strictObject({ paths: z.array(text).optional() }),
   context_base: z.union([z.strictObject({ scope: scopeInput }), z.strictObject({ project: text })]),
   session_key: identity,
   session_save: z.strictObject({ agent, nativeId: text, device: text, candidateKey: text.nullable(), fork: z.boolean(), envScope: text.optional(),
     otherLive: z.array(keyed), own: z.array(keyed) }),
   session_forget_rows: z.strictObject({ key: text }),
-  session_activate: z.strictObject({ agent, nativeId: text, claim: z.boolean() }),
+  session_activate: z.strictObject({ agent, nativeId: text, claim: z.boolean(), command: text.optional() }),
+  journal_turn: z.strictObject({ agent, nativeId: text, entries: z.array(z.strictObject({ kind: z.enum(['decision', 'stop', 'artifact']),
+    data: z.record(z.string(), z.unknown()) })).max(200) }),
   events_claim: z.strictObject({ key: text, live: z.array(identity), messagesOnly: z.boolean().optional() }),
   events_settle: z.strictObject({ sessionId: positive, acked: ids, released: ids }),
   event_create: z.strictObject({ from: text, kind: z.enum(['turn_end', 'waiting']), message: z.string(), to: text.optional() }),

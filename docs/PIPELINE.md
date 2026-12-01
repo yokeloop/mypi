@@ -393,16 +393,29 @@ One writer per fact; nothing is written twice.
   `/flow` writes no `progress` of its own: its record is the flow score.
 - The project chat, or the organization chat for a project of its organization,
   writes one `note` in the project scope (`note` kind `journal`, scope
-  `{"type":"project","key":"<CODE>"}`) per release, engine update or decision
-  taken in conversation: what was decided or shipped, the task keys and the key
-  of the session it was decided in; the entry's time is its timestamp. A release
+  `{"type":"project","key":"<CODE>"}`) per release or engine update: what was
+  shipped, the task keys and the key of the session it was done in; the entry's
+  time is its timestamp. A decision taken in conversation is a `decision` record
+  instead (`note` kind `record`, type `decision`, `by: lead` or `engineer`, the
+  question, the options, the chosen one and the session key). A release
   the Pi `/flow` runs after «Одобрить» is noted by that run the same way. The
   per-task `merged → done` line stays per task, with only the version in its
   reason. Never a copy of a task's entries in the project journal
   (`docs/M1-CLI.md`, «Journal filters»).
-- Not journaled: events (`turn_end`, `waiting`, milestones), `/open` of a live
-  session (focus), `inbox` and `warmup` reads, knowledge entries and context notes (home's
-  Git is their history), and the conversation itself.
+- The engine itself writes five record kinds, each with `data` by the schema of
+  its kind and a text built from it: `command` — the engineer's input that starts
+  with `/` or equals «принято»; `stop` — the full text of every passing stop of a
+  session with a key, in that key's scope; `artifact` — a home path the turn saved
+  (with its commit when committed) or a derive link it published; `decision` — the
+  engineer's answer to `AskUserQuestion` or `mypi_ask` in full (decisions of the
+  lead, the question check and the plan gate go through `journal_record`);
+  `milestone` — through `journal_record`, written by the commands of later steps.
+  Secrets (keys, tokens, passwords) are replaced with `[redacted]` when a record is
+  written.
+- Still not journaled: events (`turn_end`, `waiting`, milestone events), `/open` of
+  a live session (focus), `inbox` and `warmup` reads, knowledge entries and context
+  notes (home's Git is their history), and the rest of the conversation (it is in
+  the archive).
 
 ## Approval semantics
 

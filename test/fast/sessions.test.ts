@@ -11,7 +11,7 @@ import { sessionRegistryDir } from '../../src/infrastructure/filesystem/paths.js
 import { warmupScope } from '../../src/app/warmup.js';
 import { sessionKey } from '../../src/app/sessions.js';
 import { localSessionRunner } from '../../src/app/session-operations.js';
-import { hookInput, promptInput, sessionHint } from '../../src/app/session-input.js';
+import { decisionInput, hookInput, promptInput, sessionHint } from '../../src/app/session-input.js';
 import { createDeviceSessions, fsRegistry, psProbe, sessionTree } from '../../src/modules/sessions/public.js';
 import type { RegistryRecord, SessionRow } from '../../src/modules/sessions/public.js';
 import { InputError } from '../../src/shared/errors.js';
@@ -212,8 +212,25 @@ test("UserPromptSubmit input counts only the engineer's own prompt", () => {
   for (const prompt of ['[mypi: сообщение родительской сессии MP для MP-12. Ниже — поручение]\ngo', '  [mypi: MP-12 завершил ход',
     'Another Claude session sent a message:\n[mypi: сообщение …']) assert.deepEqual(promptInput(input({ prompt })), { nativeId: 'c1', counted: false }, prompt);
   assert.deepEqual(promptInput(input({ prompt: 'посмотри [mypi: x' })), { nativeId: 'c1', counted: true });
+  assert.deepEqual(promptInput(input({ prompt: ' /plan MP-1\n' })), { nativeId: 'c1', counted: true, command: '/plan MP-1' });
+  assert.deepEqual(promptInput(input({ prompt: 'Принято' })), { nativeId: 'c1', counted: true, command: 'Принято' });
+  assert.deepEqual(promptInput(input({ prompt: 'принято, но поправь' })), { nativeId: 'c1', counted: true });
+  assert.deepEqual(promptInput(input({ prompt: '/plan MP-1', source: 'system' })), { nativeId: 'c1', counted: false });
   for (const text of ['not json', input({ hook_event_name: 'Stop' }), input({ session_id: '' }), input({ prompt: 1 }), input({ source: 1 })])
     assert.throws(() => promptInput(text), (error: unknown) => error instanceof InputError && error.message === 'Invalid UserPromptSubmit hook input', text);
+});
+
+test('PostToolUse input gives one decision per answered question with the full answer; another tool or no answers gives none', () => {
+  const input = (extra: Record<string, unknown> = {}) => JSON.stringify({ hook_event_name: 'PostToolUse', session_id: 'c1', tool_name: 'AskUserQuestion',
+    tool_use_id: 'tu1', tool_input: { questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }, { question: 'Unanswered?', options: [] },
+      { question: 'Own?', options: [{ label: 'X' }] }] },
+    tool_response: { answers: { 'Which?': 'B', 'Own?': 'Своё слово целиком,\nв две строки' } }, ...extra });
+  assert.deepEqual(decisionInput(input()), { nativeId: 'c1', decisions: [
+    { call: 'tu1#0', question: 'Which?', options: ['A', 'B'], chosen: 'B' },
+    { call: 'tu1#2', question: 'Own?', options: ['X'], chosen: 'Своё слово целиком,\nв две строки' }] });
+  assert.deepEqual(decisionInput(input({ tool_name: 'Bash' })), { nativeId: 'c1', decisions: [] });
+  assert.deepEqual(decisionInput(input({ tool_response: 'answered' })), { nativeId: 'c1', decisions: [] });
+  assert.throws(() => decisionInput(input({ hook_event_name: 'Stop' })), /Invalid PostToolUse hook input/);
 });
 
 test('registry files are owner-only, liveness needs pid and start, dead and malformed records are removed only by writers', t => {

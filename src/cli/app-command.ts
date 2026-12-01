@@ -1,7 +1,8 @@
 import { homedir } from 'node:os';
-import type { AppCommand, Artifact, EventType, TextInput } from '../app/commands.js';
+import type { AppCommand, Artifact, EventType, RecordKind, TextInput } from '../app/commands.js';
+import { RECORD_KINDS } from '../app/commands.js';
 import { readInputFile } from '../app/input-text.js';
-import { captureInput, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
+import { captureInput, commandText, decisionInput, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
 import { resolveApiTokensPath } from '../app/api-tokens.js';
 import { InputError } from '../shared/errors.js';
 import { PAGE_LIMIT_DEFAULT } from '../shared/page.js';
@@ -45,7 +46,19 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
         ...(opt('max-chars') === undefined ? {} : { maxChars: Number(opt('max-chars')) }),
         ...(hint === undefined ? {} : { session: hint }), caller: { pid: parentPid, ...runtime } };
     }
-    case 'journal add': return { name: 'journal_add', text: a[0]!, scope: journalScope };
+    case 'journal add': {
+      const kind = opt('kind');
+      if (kind === undefined) {
+        if (a[0] === undefined || opt('data') !== undefined) throw new InputError('journal add needs <text>, or --kind with --data');
+        return { name: 'journal_add', text: a[0], scope: journalScope };
+      }
+      if (!(RECORD_KINDS as readonly string[]).includes(kind)) throw new InputError('--kind must be one of ' + RECORD_KINDS.join(', '));
+      if (a[0] !== undefined) throw new InputError('Use <text> or --kind with --data, not both');
+      let data: unknown;
+      try { data = JSON.parse(required('data')); } catch (e) { if (e instanceof InputError) throw e; data = undefined; }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new InputError('--data must be a JSON object');
+      return { name: 'journal_record', scope: journalScope, kind: kind as RecordKind, data: data as Record<string, unknown> };
+    }
     case 'journal import': return { name: 'journal_import' };
     case 'journal read': return { name: 'journal_read', scope: o['all'] ? 'all' : journalScope,
       ...(opt('from') === undefined ? {} : { from: opt('from')! }),
@@ -129,13 +142,18 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
     case 'session prompt': {
       const agent = required('agent');
       if (agent !== 'claude' && agent !== 'pi') throw new InputError('--agent must be claude or pi');
-      let input: { nativeId: string; counted: boolean };
+      let input: { nativeId: string; counted: boolean; command?: string };
       if (o['hook']) {
         if (agent !== 'claude') throw new InputError('--hook is only for --agent claude');
-        if (opt('native-id') !== undefined) throw new InputError('Use --hook or --native-id, not both');
+        if (opt('native-id') !== undefined || opt('command') !== undefined) throw new InputError('Use --hook or --native-id, not both');
         input = promptInput(readInputFile(0));
-      } else input = { nativeId: required('native-id'), counted: true };
-      return { name: 'session_prompt', agent, nativeId: input.nativeId, counted: input.counted, ...(o['no-deliver'] ? { noDeliver: true } : {}), ...runtime };
+      } else {
+        if (opt('command') !== undefined && agent !== 'pi') throw new InputError('--command is only for --agent pi');
+        const command = opt('command') === undefined ? undefined : commandText(opt('command')!);
+        input = { nativeId: required('native-id'), counted: true, ...(command === undefined ? {} : { command }) };
+      }
+      return { name: 'session_prompt', agent, nativeId: input.nativeId, counted: input.counted, ...(o['no-deliver'] ? { noDeliver: true } : {}),
+        ...(input.command === undefined ? {} : { command: input.command }), ...runtime };
     }
     case 'session unregister': return { name: 'session_unregister', pid: Number(required('pid')), ...runtime };
     case 'session forget': return { name: 'session_forget', key: a[0]!, ...runtime };
@@ -177,6 +195,16 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
     case 'turn check': {
       if (required('agent') !== 'pi') throw new InputError('--agent must be pi');
       return { name: 'turn_check', agent: 'pi', file: required('file'), key: required('key'),
+        ...(opt('since') === undefined ? {} : { since: opt('since')! }) };
+    }
+    case 'turn decision': {
+      if (!o['hook']) throw new InputError('turn decision requires --hook');
+      const input = decisionInput(readInputFile(0));
+      return { name: 'turn_decision', agent: 'claude', nativeId: input.nativeId, decisions: input.decisions };
+    }
+    case 'turn record': {
+      if (required('agent') !== 'pi') throw new InputError('--agent must be pi');
+      return { name: 'turn_record', agent: 'pi', nativeId: required('native-id'), file: required('file'),
         ...(opt('since') === undefined ? {} : { since: opt('since')! }) };
     }
     case 'archive capture': {
