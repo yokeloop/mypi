@@ -21,7 +21,7 @@ export interface AskContext {
   };
 }
 
-type AskDetails = { answer: string; custom: boolean } | { answer: null; cancelled: true } | { answer: null; error: 'no-ui' };
+type AskDetails = { answer: string; custom: boolean } | { answer: null; cancelled: true } | { answer: null; error: 'no-ui' } | { answer: null; explain: true };
 
 export interface AskTool {
   name: string;
@@ -34,6 +34,7 @@ export interface AskTool {
 }
 
 const OWN_WORD = 'Своё слово';
+const EXPLAIN = 'Не понимаю вопрос — поясни';
 
 const WIDE: [number, number][] = [
   [0x1100, 0x115f], [0x231a, 0x231b], [0x2329, 0x232a], [0x23e9, 0x23ec], [0x23f0, 0x23f0], [0x23f3, 0x23f3], [0x25fd, 0x25fe], [0x2614, 0x2615],
@@ -170,7 +171,7 @@ export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: As
   pi.registerTool({
     name: 'mypi_ask',
     label: 'mypi ask',
-    description: 'Ask the engineer one question and wait for the answer. options: 2–4 short labels, the recommended one first; the tool marks it «(рекомендую)» and adds «Своё слово» for a typed answer. Write question as short paragraphs separated by a blank line: the facts first, then one line of reasoning per option; the engineer may read it on a phone-sized screen. Returns {"answer","custom"}; {"answer":null,"cancelled":true} when the engineer cancels — then stop; record no answer to it.',
+    description: 'Ask the engineer one question and wait for the answer. options: 2–4 short labels, the recommended one first; the tool marks it «(рекомендую)» and adds «Не понимаю вопрос — поясни» and «Своё слово» for a typed answer. Write question as short paragraphs separated by a blank line: the facts first, then one line of reasoning per option; the engineer may read it on a phone-sized screen. Returns {"answer","custom"}; {"answer":null,"explain":true} when the engineer does not understand the question — not an answer and not a cancel: record nothing and call mypi_ask again for the same decision with the same options, the question rewritten in plain words: the context, each term explained, what each option leads to for the engineer, and the recommendation; {"answer":null,"cancelled":true} when the engineer cancels — then stop; record no answer to it.',
     parameters: {
       type: 'object',
       properties: {
@@ -187,7 +188,7 @@ export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: As
       const blocked = (data: { active: true; label: string } | { active: false }) => pi.events?.emit('herdr:blocked', data);
       blocked({ active: true, label: 'mypi_ask' });
       try {
-        const list = [params.options[0] + ' (рекомендую)', ...params.options.slice(1), OWN_WORD];
+        const list = [params.options[0] + ' (рекомендую)', ...params.options.slice(1), EXPLAIN, OWN_WORD];
         const done = (details: AskDetails) => ({ content: [{ type: 'text' as const, text: JSON.stringify(details) }], details });
         const cancelled = done({ answer: null, cancelled: true });
         const choose = async (): Promise<string | undefined> => {
@@ -209,6 +210,7 @@ export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: As
         const choice = await choose();
         if (choice === undefined) return cancelled;
         const index = list.indexOf(choice);
+        if (index === list.length - 2) return done({ answer: null, explain: true });
         if (index === list.length - 1) {
           const typed = (await ctx.ui.input(OWN_WORD + ':', undefined, { signal }))?.trim();
           if (!typed) return cancelled;
