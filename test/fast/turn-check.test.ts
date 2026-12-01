@@ -12,7 +12,7 @@ import { REASON_MAX, saveFolder, turnFindings, turnReason } from '../../src/app/
 import type { TurnFindings } from '../../src/app/turn-check.js';
 import { startedByParent } from '../../src/modules/events/public.js';
 import { claudeTurnPrompt } from '../../src/infrastructure/transcript/claude-transcript.js';
-import { claudeTurnActions } from '../../src/infrastructure/transcript/claude-turn.js';
+import { claudeTurnActions, claudeTurnJournal } from '../../src/infrastructure/transcript/claude-turn.js';
 
 function turn(t: TestContext) {
   const { dir, filename } = state(t);
@@ -66,6 +66,24 @@ test('a turn without turnOrigin starts after the last Stop hook summary, so an e
   assert.deepEqual(claudeTurnActions(transcript('teammate-after-stop.jsonl')), []);
   assert.equal(claudeTurnPrompt(transcript('teammate-after-stop.jsonl'))?.origin, 'human');
   assert.equal(findings('teammate-after-stop.jsonl'), null);
+});
+
+test('claude turn journal reads the whole turn, derive URLs from tool results and AskUserQuestion answers', t => {
+  const { dir, home, transcript } = turn(t);
+  const path = transcript('journal.jsonl');
+  assert.deepEqual(claudeTurnActions(path), [{ kind: 'bash', command: 'ls', cwd: '/other' }]);
+  const journal = claudeTurnJournal(path)!;
+  assert.deepEqual(journal.actions, [
+    { kind: 'write', path: home + '/projects/one/project/tasks/MP-12-scoped-warmup/plan.md', cwd: '/work', content: '# Plan\n' },
+    { kind: 'publish', content: '# Plan\n', title: 'Plan' },
+    { kind: 'publish', title: 'Broken' },
+    { kind: 'bash', command: 'ls', cwd: '/other' }]);
+  assert.deepEqual(journal.published, [{ url: 'https://derive.test/a/1', title: 'Plan' }]);
+  assert.deepEqual(journal.decisions, [
+    { call: 'q1#0', question: 'Which?', options: ['A', 'B'], chosen: 'B, and my whole reasoning\nover two lines' },
+    { call: 'q1#1', question: 'Second?', options: ['X'], chosen: 'X' },
+    { call: 'q2#0', question: 'Name "it"?', options: ['N'], chosen: 'My own "word"' }]);
+  assert.equal(claudeTurnJournal(dir + '/missing.jsonl'), undefined);
 });
 
 test('a document copied into home or written there with the same content is saved', t => {
