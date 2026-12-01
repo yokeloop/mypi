@@ -132,6 +132,7 @@ function home(t: TestContext, flow?: string) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'projects', 'one', 'project', 'tasks', 'MP-7-x'), { recursive: true });
   writeFileSync(join(root, 'vision.md'), 'home vision');
+  writeFileSync(join(root, 'claude.jsonl'), JSON.stringify({ type: 'user', turnOrigin: 'human', message: { role: 'user', content: 'сделай' } }) + '\n');
   writeFileSync(join(root, 'projects', 'one', 'project', 'vision.md'), 'project vision');
   writeFileSync(join(root, 'projects', 'one', 'project', 'tasks', 'MP-7-x', 'source.md'), 'task card');
   if (flow !== undefined) writeFileSync(join(root, 'projects', 'one', 'project', 'flow.json'), flow);
@@ -139,16 +140,16 @@ function home(t: TestContext, flow?: string) {
 }
 
 function session(key: string | null, rejected: { index: number; error: string }[] = []) {
-  const journal: unknown[] = [];
+  const journal: unknown[] = [], lookups: string[] = [];
   const runner = { remote: false, device: 'd', run: async (name: string, input: { entries?: unknown[] }) => {
     if (name === 'session_key') return { key };
     journal.push(...input.entries!);
     return { key, saved: [], rejected };
   } } as unknown as SessionRunner;
-  const backend = { run: async (name: string) => name === 'project_list'
+  const backend = { run: async (name: string) => (lookups.push(name), name) === 'project_list'
     ? { projects: [{ id: 1, org: 'one', slug: 'project', code: 'MP', checkoutPath: null, repository: null }] }
     : { contextDir: 'projects/one/project/tasks/MP-7-x' } };
-  return { runner, backend, journal };
+  return { runner, backend, journal, lookups };
 }
 
 const readFile = (path: string) => { try { return readFileSync(path, 'utf8'); } catch { return undefined; } };
@@ -172,7 +173,7 @@ test('ask check --hook denies a noise question with the recommended option and j
   const root = home(t);
   const { runner, backend, journal } = session('MP-7');
   const { calls, deps } = jev(NOISE);
-  const output = await askCheck(runner, backend, root, hook(hookText([{ question: 'Continue?', options: labels }])), { ...deps, readFile }) as string;
+  const output = await askCheck(runner, backend, root, hook(hookText([{ question: 'Continue?', options: labels }], join(root, 'claude.jsonl'))), { ...deps, readFile }) as string;
   const parsed = JSON.parse(output);
   assert.equal(parsed.hookSpecificOutput.hookEventName, 'PreToolUse');
   assert.equal(parsed.hookSpecificOutput.permissionDecision, 'deny');
@@ -200,7 +201,7 @@ test('a fork, a mixed call, no session key, threshold 1 from flow.json or a reje
     const root = home(t, flow);
     const { runner, backend, journal } = session(key, rejected);
     const { calls, deps } = jev(answer);
-    assert.equal(await askCheck(runner, backend, root, hook(hookText(questions)), { ...deps, readFile }), '', name);
+    assert.equal(await askCheck(runner, backend, root, hook(hookText(questions, join(root, 'claude.jsonl'))), { ...deps, readFile }), '', name);
     assert.equal(calls.length, fetched, name);
     assert.equal(journal.length, name === 'rejected' ? 1 : 0, name);
   }
@@ -258,4 +259,46 @@ test('ask check for Pi prints the taken option and reads the engineer and agent 
   const fork = jev(FORK);
   assert.deepEqual(await askCheck(runner, backend, root, { name: 'ask_check', agent: 'pi', nativeId: 'p1', question: 'Where?', options: ['A', 'B'] },
     { ...fork.deps, readFile }), { ask: true });
+});
+
+test('the hook asks without a readable transcript: the re-ask after explain could not be seen', async t => {
+  const root = home(t);
+  for (const transcript of [undefined, join(root, 'missing.jsonl')]) {
+    const { runner, backend, journal } = session('MP-7');
+    const { calls, deps } = jev(NOISE);
+    assert.equal(await askCheck(runner, backend, root, hook(hookText([{ question: 'Continue?', options: labels }], transcript)), { ...deps, readFile }), '');
+    assert.deepEqual([calls.length, journal.length], [0, 0]);
+  }
+});
+
+test('an organization chat with a hyphen is checked with t 0.7 and no task card', async t => {
+  const root = home(t);
+  const { runner, backend, journal, lookups } = session('tb-ff');
+  const { calls, deps } = jev(NOISE);
+  const output = await askCheck(runner, backend, root, hook(hookText([{ question: 'Continue?', options: labels }], join(root, 'claude.jsonl'))),
+    { ...deps, readFile }) as string;
+  assert.match(JSON.parse(output).hookSpecificOutput.permissionDecisionReason, /continue 0\.95 > t 0\.7/);
+  assert.deepEqual(lookups, []);
+  const state = JSON.parse(calls[0]!.init.body as string).state;
+  assert.deepEqual([state.task_card, state.principles], ['', 'home vision']);
+  assert.equal(journal.length, 1);
+});
+
+test('the questions of one call share one key lookup and one deadline', async t => {
+  const root = home(t);
+  const { runner, backend, journal } = session('MP-7');
+  const deadline = new AbortController();
+  const signals: AbortSignal[] = [];
+  const fetch = (async (_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    const signal = init.signal!;
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    signals.push(signal);
+    if (signals.length === 2) deadline.abort();
+  })) as unknown as typeof globalThis.fetch;
+  let lookups = 0;
+  const output = await askCheck(runner, backend, root,
+    hook(hookText([{ question: 'Continue?', options: labels }, { question: 'Go on?', options: labels }], join(root, 'claude.jsonl'))),
+    { fetch, apiKey: () => { lookups++; return 'fake-key'; }, signal: deadline.signal, readFile });
+  assert.equal(output, '');
+  assert.deepEqual([signals.length, signals.every(signal => signal.aborted), lookups, journal.length], [2, true, 1, 0]);
 });

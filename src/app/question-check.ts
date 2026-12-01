@@ -33,7 +33,7 @@ const AGENT_TEXT = 3000;
 const NOISE = ['answered', 'continue', 'implementation', 'obvious'];
 
 export interface QuestionInput { t: number; principles: string; card: string; engineer: string; agentText: string; question: string; options: string[] }
-export interface JevDeps { fetch?: typeof globalThis.fetch; apiKey(): string | undefined }
+export interface JevDeps { fetch?: typeof globalThis.fetch; apiKey(): string | undefined; signal?: AbortSignal }
 
 const number = (value: number) => String(Math.round(value * 1000) / 1000);
 
@@ -55,7 +55,7 @@ export async function checkQuestion(deps: JevDeps, input: QuestionInput): Promis
   try {
     const apiKey = deps.apiKey();
     if (!apiKey) return { ask: true, reason: 'no OpenRouter key' };
-    const p = await askJev({ apiKey, ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }) }, JEV_MODEL,
+    const p = await askJev({ apiKey, ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }), ...(deps.signal === undefined ? {} : { signal: deps.signal }) }, JEV_MODEL,
       { task_card: SECRET.test(card) ? '' : card, engineer_last_message: engineer, agent_text_before_question: agentText,
         question: input.question, options: input.options, principles: input.principles }, QUESTIONS);
     if (p.product_fork === undefined) return { ask: true, reason: 'jev gave no product_fork' };
@@ -64,6 +64,8 @@ export async function checkQuestion(deps: JevDeps, input: QuestionInput): Promis
 }
 
 export interface AskCheckDeps extends JevDeps { readFile(path: string): string | undefined }
+
+const DEADLINE = 20_000;
 type Lookup = { run(name: 'project_list', input: Record<string, never>): Promise<unknown>; run(name: 'task_show', input: { key: string }): Promise<unknown> };
 
 const REASON_TAIL = 'Record it as «решено без вас» in the plan\'s «Решения плана» when planning, otherwise in the «принято без вас» list of the run\'s report'
@@ -89,22 +91,22 @@ export async function askCheck(runner: SessionRunner, backend: Lookup, root: str
       : readProjectFlow(contextFiles(root), project).flow.questionCheckThreshold ?? DEFAULT_QUESTION_CHECK_THRESHOLD;
     const principles = [join(root, 'vision.md'), ...(project === undefined ? [] : [join(root, 'projects', project.org, project.slug, 'vision.md')])]
       .flatMap(path => deps.readFile(path) ?? []).join('\n\n');
-    const card = key.includes('-')
+    const card = /^[A-Z]+-\d+$/.test(key)
       ? deps.readFile(join(root, (await backend.run('task_show', { key }) as { contextDir: string }).contextDir, 'source.md')) ?? '' : '';
     let context: { engineer: string; agentText: string } | undefined;
     if (agent === 'claude') {
       const transcript = c.hook?.transcript;
       const found = transcript === undefined ? undefined : claudeQuestionContext(transcript);
+      if (c.hook !== undefined && found === undefined) return asked;
       if (found?.explained) return asked;
       context = found;
     } else context = c.file === undefined ? undefined : piQuestionContext(c.file);
-    const reasons: string[] = [];
-    for (const q of questions) {
-      const verdict = await checkQuestion(deps, { t, principles, card, engineer: context?.engineer ?? '', agentText: context?.agentText ?? '',
-        question: q.question, options: q.options });
-      if (verdict.ask) return asked;
-      reasons.push(verdict.reason);
-    }
+    const apiKey = t >= 1 ? undefined : deps.apiKey();
+    const shared = { ...deps, apiKey: () => apiKey, signal: deps.signal ?? AbortSignal.timeout(DEADLINE) };
+    const verdicts = await Promise.all(questions.map(q => checkQuestion(shared, { t, principles, card, engineer: context?.engineer ?? '',
+      agentText: context?.agentText ?? '', question: q.question, options: q.options })));
+    if (verdicts.some(verdict => verdict.ask)) return asked;
+    const reasons = verdicts.map(verdict => verdict.reason);
     const { rejected } = await runner.run('journal_turn', { agent, nativeId, entries: questions.map((q, index) => ({ kind: 'decision' as const,
       data: { by: 'question_check', question: q.question, options: q.options, chosen: q.options[0]!, reason: reasons[index]!, session: nativeId,
         ...(q.call === undefined ? {} : { call: q.call }) } })) });
