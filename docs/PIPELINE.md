@@ -431,8 +431,10 @@ One writer per fact; nothing is written twice.
   with `/` or equals «принято»; `stop` — the full text of every passing stop of a
   session with a key, in that key's scope; `artifact` — a home path the turn saved
   (with its commit when committed) or a derive link it published; `decision` — the
-  engineer's answer to `AskUserQuestion` or `mypi_ask` in full (decisions of the
-  lead, the question check and the plan gate go through `journal_record`);
+  engineer's answer to `AskUserQuestion` or `mypi_ask` in full, or a question the
+  question check removed (`by: question_check`, written by `mypi ask check` itself
+  through `journal_turn`); decisions of the lead and the plan gate go through
+  `journal_record`;
   `milestone` — through `journal_record`, written by the commands of later steps.
   Secrets (keys, tokens, passwords) are replaced with `[redacted]` when a record is
   written.
@@ -492,6 +494,14 @@ term explained, what each option leads to for the engineer, the recommendation �
 the same options, as often as the engineer chooses it. In Pi `mypi_ask` adds
 «(рекомендую)», «Не понимаю вопрос — поясни» and «Своё слово» itself and returns
 `{"answer":null,"explain":true}` for that option (`docs/agents/agent-integration.md`).
+Before every question the engine runs the question check (Claude: the PreToolUse hook
+`mypi ask check --hook`; Pi: inside `mypi_ask`). It removes only a question that Jev
+rated as noise, and that is not a bypass: the agent takes the recommended option, and
+the decision is recorded — at the plan stage as a line «решено без вас» in «Решения
+плана», in `/do`, `/flow` and `/epic` as an item of the «принято без вас» list of the
+stage's report; the `decision` record (`by: question_check`) is in the journal already.
+The re-ask after «Не понимаю вопрос — поясни» is never removed. The threshold is the
+project's `questionCheckThreshold` in `flow.json` (`docs/M1-CLI.md`, «ask check»).
 No retry, no bypass, no weakened check in its place; `blocked` only when the engineer
 answers so.
 

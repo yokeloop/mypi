@@ -22,7 +22,7 @@ project add org/project --code MP --repository <git-url> [--path /absolute/check
 project update org/project [(--expected-path <stored text> | --expected-unset) --path <new-absolute-directory>] [(--expected-repository <previous> | --expected-repository-unset) --repository <git-url>]
 project list [--org org]
 project resolve /absolute/existing-directory
-project flow MP|org/project
+project flow MP|org/project [--question-check-threshold <0..1>]
 project relativize [--apply]
 project remove org/project --expected-code MP
 org remove org
@@ -47,6 +47,8 @@ event list [--to <key>] [--from <key>] [--kind turn_end|waiting|milestone|messag
 turn end --pid <pid>
 turn check --agent pi --file <session> --key <key> [--since <entry-id>]
 turn decision --hook
+ask check --hook
+ask check [--agent claude|pi --native-id <id>] [--file <session>] [--call <id>] --question <text> --options <JSON array>
 inbox [org | CODE | CODE-N | global | all]
 send MP-12 "next step" | send MP-12 --file step.md
 open MP MP-12 | open tb-ff | open MP-12 --message "next step"
@@ -113,18 +115,55 @@ journal read --all --type status_changed
 These are independent syntax examples, not a mandatory sequence. `task status` to `review`, `blocked`, `merged` or a terminal status also queues one `milestone` event (inbox, warmup) for the parent that last sent the task a message, else the project chat, unless the caller is that recipient itself (its registered key, else `MYPI_SCOPE`, as for `warmup`); milestones are never sent live. Tasks belong to a
 registered project; existing standalone REQ records remain readable. A parent task is a task of the same project, never the task itself and never one of its own subtasks (no cycles); `task parent` writes a `note` `Parent: <old|none> → <new|none>. <reason>` to the task's journal.
 
+`ask check` is the question check that runs before a question to the engineer. `--hook`
+reads Claude's PreToolUse input for `AskUserQuestion` from stdin (`session_id`,
+`transcript_path`, `tool_use_id`, each question and its option labels) and takes no
+other option; it drops the label «Не понимаю вопрос — поясни» and the mark
+« (рекомендую)», so a question is checked, sent to Jev and journaled with the agent's
+own options and the first of them is the one taken. Without `--hook` it checks one
+question for Pi's `mypi_ask`: `--question`, `--options` as a JSON array taken as given,
+`--call` the tool call id, `--file` the Pi session file; the session is `--agent` with
+`--native-id`, else `CLAUDE_CODE_SESSION_ID` or `PI_SESSION_ID`. The order: a session
+without a key asks; `t` is the `questionCheckThreshold` of the key's project (`0.7`
+without a project); `t = 1` asks without calling Jev; a hard word in the question or an
+option (release, migration, data deletion, secrets, money, someone else's machine)
+asks; a question with fewer than two options asks; an input that looks like a secret
+asks, a task card that does so is left out; without an OpenRouter key (`OPENROUTER_API_KEY`,
+else `openrouter.key` in Pi's `auth.json`, a string or `!command`) it asks. Otherwise Jev
+(`typesafe/jev-1.14` on OpenRouter, one call, 15 s) rates the question with the home
+and project `vision.md`, the task's `source.md`, the engineer's last message and the
+agent's text before the question; it asks when `product_fork` > 1 − t or no noise sign
+(`answered`, `continue`, `implementation`, `obvious`) is above t. Claude's re-ask after
+the answer «Не понимаю вопрос — поясни» in the same turn is always asked; Pi's `mypi_ask`
+skips the check for it itself. Several questions in one call are removed only when each
+is noise. A removed question is journaled as a `decision` with `by: question_check`,
+the options, the first option as `chosen`, the reason, the session and the call; then
+`--hook` prints a PreToolUse `deny` whose reason names the taken options and tells the
+agent to go on with them and list them as «решено без вас» or «принято без вас», and the
+other form prints `{"ask":false,"chosen":…,"reason":…}`. Otherwise `--hook` prints
+nothing and the other form `{"ask":true}`. Any failure — Jev, the network, a timeout, a
+bad answer, a rejected journal write — asks: nothing is journaled, the hook prints
+nothing and exits 0. The key is never printed, logged or stored.
+
 `project flow MP` (or `org/project`) prints the project's branch flow from
 `home/projects/<org>/<project>/flow.json`:
-`{project,code,source,file,integration,taskBranch,prTarget,mergeMethod,release}`.
+`{project,code,source,file,integration,taskBranch,prTarget,mergeMethod,release,questionCheckThreshold}`.
 `source` is `file` or `default`. Without the file: `integration` is the clone's
 `origin/HEAD` (read locally, no fetch), else `main`, and `main` without a clone;
 `taskBranch` `task/{KEY}-{slug}`, `prTarget` the integration branch, `mergeMethod`
-`merge`, `release` `null`. Fields not in the file take the same defaults. The file
+`merge`, `release` `null`, `questionCheckThreshold` `0.7`. Fields not in the file take the same defaults. The file
 accepts exactly these fields; an unknown field, a wrong type, an invalid branch name,
 a template without `{KEY}` or with other placeholders, a merge method other than
 `merge`, `squash` or `rebase`, or a release that is neither an https URL nor a path
-relative to the clone is refused with `Invalid flow <absolute file>: <field> …`. An
-unknown project is refused. It only reads.
+relative to the clone, or a `questionCheckThreshold` that is not a number from 0 to 1,
+is refused with `Invalid flow <absolute file>: <field> …`. An unknown project is
+refused. Without the option it only reads. `--question-check-threshold <0..1>` (MCP
+`projects` action `flow` with `questionCheckThreshold`) writes that one field into
+`flow.json` — the file is created when missing, other fields keep their values and
+order — and commits it in home as `Set questionCheckThreshold of <CODE> to <value>`;
+it does not push. An invalid existing file or a value outside 0–1 is refused and the
+file stays as it was. The threshold is the question check's `t` (`ask check`); `1`
+turns the check off for the project.
 
 `project relativize` prints the checkout and worktree paths stored absolute under this
 device's mypi root with the relative text they would get:
@@ -349,7 +388,7 @@ A device works against the database of a `mypi serve` on another machine when it
   files are read from the server and compared on the device. `--adopt-source` answers
   `adopt-source is not available in remote mode`.
 - `session register|unregister|prompt|forget`, `warmup`, `event emit`, `turn end`,
-  `turn check`, `turn decision`, `inbox` and `send`, and the MCP tools `warmup`, `inbox` and `send_message`, run their
+  `turn check`, `turn decision`, `ask check`, `inbox` and `send`, and the MCP tools `warmup`, `inbox` and `send_message`, run their
   database work as operations on the server. The session registry, sockets, transcripts,
   home and Git stay on the device; session rows and events live on the server.
   `session prompt` waits for the server at most 1.5 s. `session subscribe --pid <pid>`
