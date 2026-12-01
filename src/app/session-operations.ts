@@ -1,5 +1,6 @@
 import { hostname } from 'node:os';
 import { createApp } from './create-app.js';
+import { workspaceRecords } from './create-workspace.js';
 import { appendFact, keyScope, sendParentMessage } from './journal-facts.js';
 import { trustedCheckoutPaths } from '../infrastructure/filesystem/paths.js';
 import type { EventRow } from '../modules/events/public.js';
@@ -10,6 +11,7 @@ import type { Agent, SessionRow } from '../modules/sessions/public.js';
 import type { Card } from '../modules/tasks/public.js';
 import { InputError } from '../shared/errors.js';
 import type { Page } from '../shared/page.js';
+import type { Scope } from '../shared/scope.js';
 
 export type OperationTarget = { filename: string; root?: string; trustedPaths?: boolean };
 type Identity = { agent: Agent; nativeId: string };
@@ -20,8 +22,10 @@ export type SessionOperations = {
   session_save: { input: Identity & { device: string; candidateKey: string | null; fork: boolean; envScope?: string; otherLive: Keyed[]; own: Keyed[] };
     output: { key: string; registered: boolean } };
   session_forget_rows: { input: { key: string }; output: { forgotten: string } };
-  session_activate: { input: Identity & { claim: boolean };
+  session_activate: { input: Identity & { claim: boolean; command?: string };
     output: { key: string | null; id: number | null; switched: { key: string; agent: Agent; device: string; entries: number; since: string; worktree: string | null } | null; events: EventRow[] } };
+  journal_turn: { input: Identity & { entries: { kind: 'decision' | 'stop' | 'artifact'; data: Record<string, unknown> }[] };
+    output: { key: string | null; saved: string[] } };
   events_claim: { input: { key: string; live: Identity[]; messagesOnly?: boolean };
     output: { sessionId: number | null; agent: Agent | null; nativeId: string | null; events: EventRow[] } };
   events_settle: { input: { sessionId: number; acked: number[]; released: number[] }; output: { status: 'ok' } };
@@ -59,6 +63,10 @@ function known(app: App, slug: string): boolean {
   try { app.projects.list(slug); return true; } catch (e) { if (e instanceof InputError) return false; throw e; }
 }
 
+function keyJournalScope(key: string): Scope {
+  return key === 'global' ? { type: 'global' } : keyScope(key);
+}
+
 function warmupData(app: App, key: string): WarmupData {
   const projects = app.projects.list(), cards = app.tasks.list();
   const taskKey = (card: Card) => (card.projectId === null ? 'REQ' : projects.find(p => p.id === card.projectId)!.code) + '-' + card.number;
@@ -86,7 +94,7 @@ export const sessionOperations = {
     let switched: SessionOperationOutput<'session_activate'>['switched'] = null;
     if (prompted.previous !== null && prompted.since !== null) {
       try {
-        const entries = app.journalStore.countSince(key === 'global' ? { type: 'global' } : keyScope(key), prompted.since);
+        const entries = app.journalStore.countSince(keyJournalScope(key), prompted.since);
         const match = /^([A-Z]+)-([1-9][0-9]*)$/.exec(key);
         let worktree: string | null = null;
         if (match) {
@@ -97,9 +105,24 @@ export const sessionOperations = {
         switched = { key, agent: prompted.previous.agent, device: prompted.previous.device, entries, since: prompted.since, worktree };
       } catch { switched = null; }
     }
+    if (i.command !== undefined) {
+      const { journal } = workspaceRecords(app, () => new Date().toISOString());
+      journal.append(journal.recordKind(keyJournalScope(key), 'command', { text: i.command, agent: i.agent, session: i.nativeId }));
+    }
     const events = i.claim ? app.events.claim(key, prompted.id, { takeOver: true }) : [];
     return { key, id: prompted.id, switched, events };
   })),
+  journal_turn: (t, i) => db(t, false, app => {
+    const key = app.sessions(undefined).nativeKey({ agent: i.agent, nativeId: i.nativeId });
+    if (key === null) return { key: null, saved: [] };
+    const { journal } = workspaceRecords(app, () => new Date().toISOString());
+    const saved = app.serialize(() => i.entries.flatMap(({ kind, data }) => {
+      const session = data['session'], call = data['call'];
+      if (kind === 'decision' && typeof session === 'string' && typeof call === 'string' && app.journalStore.decisionRecorded(session, call)) return [];
+      return [journal.append(journal.recordKind(keyJournalScope(key), kind, data))];
+    }));
+    return { key, saved };
+  }),
   events_claim: (t, i) => db(t, false, app => app.serialize(() => {
     const row = app.sessions(undefined).activeRow(i.key);
     if (row === undefined || !i.live.some(l => l.agent === row.agent && l.nativeId === row.nativeId)) {

@@ -632,3 +632,28 @@ test('a global session counts the global journal', async t => {
   assert.equal(await promptAs('c1', {}, 'claude'),
     '[mypi: с вашего прошлого хода в global работала сессия pi на ' + hostname() + ': 1 записей журнала; подробнее — journal global]\n');
 });
+
+test('journal_turn writes in the session key scope, skips a session without a key and a repeated decision call; session_activate writes a command', async t => {
+  const { filename, register, journal } = fixture(t);
+  register(101, null, 'pi', 'p101', 'MP-12');
+  const runner = localSessionRunner(filename);
+  const decision = { by: 'engineer', question: 'Which?', options: ['A', 'B'], chosen: 'B in full', session: 'p101', call: 'tu1#0' };
+  const first = await runner.run('journal_turn', { agent: 'pi', nativeId: 'p101', entries: [
+    { kind: 'stop', data: { text: 'Done.\nAll of it.', agent: 'pi', session: 'p101' } },
+    { kind: 'artifact', data: { url: 'https://derive.test/a/1', title: 'Plan' } },
+    { kind: 'decision', data: decision },
+  ] });
+  assert.equal(first.key, 'MP-12');
+  assert.equal(first.saved.length, 3);
+  assert.deepEqual(await runner.run('journal_turn', { agent: 'pi', nativeId: 'p101', entries: [{ kind: 'decision', data: decision }] }), { key: 'MP-12', saved: [] });
+  assert.deepEqual(await runner.run('journal_turn', { agent: 'pi', nativeId: 'nobody', entries: [{ kind: 'stop', data: { text: 'x', agent: 'pi', session: 'nobody' } }] }),
+    { key: null, saved: [] });
+  await runner.run('session_activate', { agent: 'pi', nativeId: 'p101', claim: false, command: '/plan MP-1' });
+  await runner.run('session_activate', { agent: 'pi', nativeId: 'nobody', claim: false, command: '/plan MP-1' });
+  assert.deepEqual(journal(), [
+    ['task', 'MP-12', 'stop', 'stop (pi p101):\nDone.\nAll of it.'],
+    ['task', 'MP-12', 'artifact', 'artifact: https://derive.test/a/1 "Plan"'],
+    ['task', 'MP-12', 'decision', 'decision (engineer): Which?\noptions: A | B\nchosen: B in full'],
+    ['task', 'MP-12', 'command', 'command (pi p101): /plan MP-1'],
+  ]);
+});
