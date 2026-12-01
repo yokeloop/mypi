@@ -24,7 +24,7 @@ An ordered list of code changes. Each step:
 - says what changes — specific enough that the executor asks nothing: where prose would be ambiguous, the exact identifier; a code fragment only where words cannot carry the shape;
 - says how to prove it done: the project's own check (test, typecheck, build) or an observable fact. When the repository has a test suite and the step changes behavior, the check is a test — named, existing or new, and only where the suite already reaches that layer; a layer without coverage gets an observable fact instead, and building test infrastructure is never part of a ticket unless the ticket is about it.
 
-Order by what unblocks what. A step is small enough to build and check alone, big enough to move the ticket. A step that mirrors an existing source («same as X») names that source's exact file — the executor copies against it and the reviewer compares against it; «same as X» without X's path is a gap.
+Order by what unblocks what. When the ticket's outcome rests on a hypothesis not yet checked (does X start, does Y accept Z), the first step checks it in the cheapest way, before the bulk of the work. A step is small enough to build and check alone, big enough to move the ticket. A step that mirrors an existing source («same as X») names that source's exact file — the executor copies against it and the reviewer compares against it; «same as X» without X's path is a gap.
 
 When the ticket changes documentation or a level's map (its entry `INDEX.md` in home), name that in a step: which document or entry changes and how.
 
