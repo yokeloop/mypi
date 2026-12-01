@@ -8,7 +8,7 @@ import { turnTranscript } from '../support/turn-transcripts.js';
 import { createApp } from '../../src/app/create-app.js';
 import { openDatabase } from '../../src/infrastructure/database/database.js';
 import { localSessionRunner } from '../../src/app/session-operations.js';
-import { REASON_MAX, saveFolder, turnFindings, turnReason } from '../../src/app/turn-check.js';
+import { REASON_MAX, saveFolder, turnArtifacts, turnFindings, turnReason } from '../../src/app/turn-check.js';
 import type { TurnFindings } from '../../src/app/turn-check.js';
 import { startedByParent } from '../../src/modules/events/public.js';
 import { claudeTurnPrompt } from '../../src/infrastructure/transcript/claude-transcript.js';
@@ -84,6 +84,29 @@ test('claude turn journal reads the whole turn, derive URLs from tool results an
     { call: 'q1#1', question: 'Second?', options: ['X'], chosen: 'X' },
     { call: 'q2#0', question: 'Name "it"?', options: ['N'], chosen: 'My own "word"' }]);
   assert.equal(claudeTurnJournal(dir + '/missing.jsonl'), undefined);
+});
+
+test('turn artifacts are the saved home paths, with the commit when committed, and the derive URLs', t => {
+  const { home, tmp } = turn(t);
+  const folder = 'projects/one/project/tasks/MP-12-scoped-warmup/';
+  const context = { home, tmp: [tmp], cwd: '/work', read: () => undefined, isDirectory: () => false };
+  const commit = 'a'.repeat(40);
+  const artifacts = turnArtifacts([
+    { kind: 'write', path: home + '/' + folder + 'plan.md', content: '# Plan\n' },
+    { kind: 'write', path: home + '/' + folder + 'plan.md' },
+    { kind: 'write', path: home + '/projects/one/project/INDEX.md' },
+    { kind: 'write', path: tmp + '/notes.md', content: '# Notes\n' },
+    { kind: 'write', path: '/tmp/other.md' },
+    { kind: 'bash', command: 'echo x > ' + home + '/' + folder + 'notes.md' },
+    { kind: 'context_write', paths: [folder + 'result.md'] },
+  ], context, [{ url: 'https://derive.test/a/1', title: 'Plan' }, { url: 'https://derive.test/a/2' }],
+  path => path.endsWith('plan.md') ? commit : undefined);
+  assert.deepEqual(artifacts, [
+    { path: folder + 'plan.md', commit },
+    { path: folder + 'notes.md' },
+    { path: folder + 'result.md' },
+    { url: 'https://derive.test/a/1', title: 'Plan' },
+    { url: 'https://derive.test/a/2' }]);
 });
 
 test('a document copied into home or written there with the same content is saved', t => {
