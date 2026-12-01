@@ -22,7 +22,8 @@ function harness(outcomes: Record<string, (command: AppCommand) => unknown> = {}
     task_create: () => ({ ...card, key: 'MP-1' }),
     task_status: () => card,
     event_list: () => ({ items: [{ id: 9, fromKey: 'global', toKey: 'MP', kind: 'message', message: 'go', createdAt: 'a', deliveredAt: null }], next: null }),
-    journal_page: () => ({ items: [{ id: 5, entry: { at: 'b', scope: { type: 'project', key: 'MP' }, event_type: 'note', text: 't', artifacts: ['x.md', { path: 'y.md', commit: 'c' }] } }], next: null }),
+    journal_page: () => ({ items: [{ id: 5, entry: { at: 'b', scope: { type: 'project', key: 'MP' }, event_type: 'note', text: 't', artifacts: ['x.md', { path: 'y.md', commit: 'c' }] } },
+      { id: 4, entry: { at: 'a', scope: { type: 'task', key: 'MP-1' }, event_type: 'milestone', text: 'milestone: PR', data: { what: 'PR' } } }], next: null }),
     message_send: () => ({ message: 7, delivered: false }),
     journal_add: () => ({ saved: '12' }),
     sessions: () => ({ tree: { key: 'global', session: { agent: 'claude', nativeId: 'g1', state: 'live' },
@@ -119,7 +120,8 @@ test('responses use the stable envelope and map fields explicitly', async () => 
     { id: 9, from: 'global', to: 'MP', kind: 'message', text: 'go', createdAt: 'a', deliveredAt: null }], next: null } });
   assert.deepEqual((await call('GET', '/v1/journal', { token: 'r-token' })).body, { apiVersion: 1, data: { items: [
     { id: 5, at: 'b', scope: { type: 'project', key: 'MP' }, type: 'note', text: 't',
-      artifacts: [{ path: 'x.md', commit: null }, { path: 'y.md', commit: 'c' }] }], next: null } });
+      artifacts: [{ path: 'x.md', commit: null }, { path: 'y.md', commit: 'c' }], data: null },
+    { id: 4, at: 'a', scope: { type: 'task', key: 'MP-1' }, type: 'milestone', text: 'milestone: PR', artifacts: [], data: { what: 'PR' } }], next: null } });
   assert.deepEqual((await call('GET', '/v1/info', { token: 'r-token' })).body, { apiVersion: 1, data: info });
 });
 

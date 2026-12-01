@@ -61,6 +61,11 @@ const JOURNAL: [FilterField; 4] = [
             ("session_opened", "session_opened"),
             ("message_sent", "message_sent"),
             ("clone_prepared", "clone_prepared"),
+            ("decision", "decision"),
+            ("command", "command"),
+            ("stop", "stop"),
+            ("artifact", "artifact"),
+            ("milestone", "milestone"),
         ]),
     ),
     field("from", FieldKind::Date),
@@ -150,7 +155,7 @@ mod tests {
         assert_eq!(cycle(delivered, "true"), "");
         assert_eq!(cycle(delivered, "odd"), "");
         assert_eq!(choices(Section::Journal, "type")[1], ("note", "note"));
-        assert_eq!(choices(Section::Journal, "type").len(), 9);
+        assert_eq!(choices(Section::Journal, "type").len(), 14);
         assert_eq!(
             choices(Section::Journal, "type")[8],
             ("clone_prepared", "clone_prepared")

@@ -221,10 +221,11 @@ pub fn summary(section: Section, r: &Record) -> Vec<(String, Tone)> {
                 .collect();
             let kind = line(r, "type");
             let tone = match kind.as_str() {
-                "note" => Tone::Accent,
+                "note" | "decision" | "milestone" => Tone::Accent,
                 "task_created" | "worktree_created" => Tone::Good,
                 "status_changed" | "title_changed" => Tone::Warn,
-                "session_opened" | "message_sent" | "clone_prepared" => Tone::Info,
+                "session_opened" | "message_sent" | "clone_prepared" | "command" | "stop"
+                | "artifact" => Tone::Info,
                 _ => Tone::Muted,
             };
             vec![
