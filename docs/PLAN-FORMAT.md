@@ -57,3 +57,4 @@ What the engineer will see and check on the stand at the engineer's manual check
 - No alternatives anywhere in the text: options live in the interview; the plan names one way.
 - A plan handed to `/do` carries no open questions — `/plan` closes the forks with the engineer before the plan is written.
 - Complexity must trace back to the ticket's own requirements, never to speculation about the future.
+- Plans keep the principles of [Epics](PIPELINE.md#epics): nothing breaks what works, no complexity the request does not need.

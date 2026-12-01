@@ -114,7 +114,9 @@ Rows «1, not started» and «1, under way».
    `source.md`; `$DIR` as the folder and `$DIR/research.md` as the only file it
    writes; the clone and `SHA`, read-only; the scout's `facts` and `forks` verbatim;
    the path of `docs/PIPELINE.md`, whose section «Epics» is the contract of the
-   document; the language Russian, Markdown with `mermaid` diagrams without `style`,
+   document; its two principles (do not break what works, no complexity the request
+   does not need) bind every proposal and subtask; the paths of `home/vision.md` and,
+   when it exists, `<project home>/vision.md` in the engine root; the language Russian, Markdown with `mermaid` diagrams without `style`,
    `classDef`, `linkStyle`, `%%{init`; a header paragraph naming «Версия 1», the date
    and the full `SHA`; every proposal with its alternatives and one line
    `**Рекомендация:**` with the reason; every subtask the size of one PR, its
@@ -133,7 +135,10 @@ Rows «1, not started» and «1, under way».
    plan; the brief: every `repo:` citation exists on `SHA` and says what is claimed,
    every `home:` one exists; the required sections and the fields of the subtasks by
    «Epics»; every proposal has an alternative and one recommendation; nothing beyond
-   the request without a mark saying so; each finding's `file` is the path of
+   the request without a mark saying so; every proposal and subtask keeps the
+   principles of «Epics» — nothing breaks what works, nothing adds complexity the
+   request does not need — read against `home/vision.md` and, when it exists,
+   `<project home>/vision.md`; each finding's `file` is the path of
    `research.md` and `line` its line there; `outsidePlan` is an empty list. Write its
    structured output verbatim as `$DIR/review-report.json` — one object, not the
    rounds of the Pi `/flow`. Blocking findings and advice go to the executor by
@@ -163,8 +168,9 @@ Row 2. `subagent({ agent: "challenger", task })`, a fresh run; the task carries 
 the path of `source.md` (the verbatim request), the path of `$DIR/research.md` and
 its URL, the clone and the `SHA` from the research's header, the paths of
 `docs/PIPELINE.md`, `AGENTS.md`, `.claude/skills/`, `.claude/agents/`,
-`integrations/skills/` and `integrations/pi-flow/` in the engine root, and
-`AGENTS.md` (else `CLAUDE.md`) of the clone when it exists; never the scout's facts,
+`integrations/skills/` and `integrations/pi-flow/` in the engine root,
+`home/vision.md` and, when it exists, `<project home>/vision.md`, and `AGENTS.md`
+(else `CLAUDE.md`) of the clone when it exists; never the scout's facts,
 the review or the lead's conclusions. Write its structured output verbatim as
 `$DIR/challenge-report.json`. No structured output or a failed run → one more fresh
 run with the defect named in its task; a second failure → one `mypi_ask` with the

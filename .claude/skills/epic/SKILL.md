@@ -77,7 +77,10 @@ Rows «1, not started» and «1, under way».
    prompt carries: the key; the path of `source.md`; `$DIR/research.md` as the only
    file it writes; the clone and `SHA`, read-only; the scout's facts and forks
    verbatim; the path of `docs/PIPELINE.md`, whose section «Epics» is the contract
-   of the document; the language Russian, Markdown with `mermaid` diagrams without
+   of the document; its two principles (do not break what works, no complexity the
+   request does not need) bind every proposal and subtask; the paths of
+   `home/vision.md` and, when it exists, `<project home>/vision.md` in the engine
+   root; the language Russian, Markdown with `mermaid` diagrams without
    `style`, `classDef`, `linkStyle`, `%%{init`; a header paragraph naming «Версия 1»,
    the date and the full `SHA`; every proposal with its alternatives and one line
    `**Рекомендация:**` with the reason; every subtask the size of one PR, its
@@ -94,7 +97,10 @@ Rows «1, not started» and «1, under way».
    diff — every `repo:` citation exists on `SHA` and says what is claimed, every
    `home:` one exists; the required sections and the fields of the subtasks by
    «Epics»; every proposal has an alternative and one recommendation; nothing beyond
-   the request without a mark saying so; the final message one JSON object. Save
+   the request without a mark saying so; every proposal and subtask keeps the
+   principles of «Epics» — nothing breaks what works, nothing adds complexity the
+   request does not need — read against `home/vision.md` and, when it exists,
+   `<project home>/vision.md`; the final message one JSON object. Save
    `$DIR/review-report.json`. Blocking findings and advice go to the teammate
    verbatim by `SendMessage`: it fixes the blocking ones and applies advice when it
    does not change a recommendation. The lead checks the fixed places against the
@@ -115,7 +121,8 @@ Rows «1, not started» and «1, under way».
 Row 2. A fresh `plan-challenger` subagent with only: the path of `source.md` (the
 verbatim request), the path of `$DIR/research.md` and its URL, the clone and the
 `SHA` from the research's header, the paths of `docs/PIPELINE.md`, `AGENTS.md`,
-`.claude/skills/` and `.claude/agents/` of the clone; never the scout's facts, the
+`.claude/skills/` and `.claude/agents/` of the clone, `home/vision.md` and, when it
+exists, `<project home>/vision.md`; never the scout's facts, the
 review or the lead's conclusions. Its JSON goes verbatim into
 `$DIR/challenge-report.json`. Not one JSON object with `main_sha_checked` and
 `findings` (at most 12, each with `id`, `type`, `now`, `proposal`, `gain_loss`,
