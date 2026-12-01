@@ -169,10 +169,10 @@ whose message started the turn, else the project chat.
 An epic is a task whose research proposes a mechanism and its subtasks.
 `/epic <KEY>` (`.claude/skills/epic/SKILL.md`; in Pi
 `integrations/skills/epic/SKILL.md`, «Pi») leads steps 1–5 in the epic's chat:
-research, independent check (`plan-challenger`), the engineer's decision on each
-finding, version 2, subtasks. `/flow <name> <KEY>` runs steps 6–8 (the epic key
-and the epic acceptance of «Subtasks» above), started by the engineer's answer in
-`/epic` or typed; `/mp-ship flow/<name>` merges. In Pi the answer starts the Pi `/flow`,
+research, independent check (`plan-challenger`), the lead's decision on each
+finding, version 2, the engineer's «Согласовать» on it and the subtasks. `/flow <name>
+<KEY>` runs steps 6–8 (the epic key and the epic acceptance of «Subtasks» above),
+started by that «Согласовать» or typed; `/mp-ship flow/<name>` merges. In Pi the answer starts the Pi `/flow`,
 whose answer «Одобрить» merges in place of a typed `/mp-ship`. The step comes from the epic's status
 and the files of its folder; there is no epic status, field or engine command.
 
@@ -182,6 +182,21 @@ stay as they are unless the request changes them; add no complexity the request 
 not need — no entity, layer, rule or step it does not ask for. What a good result is:
 `home/vision.md` («What a good result is») and, when it exists,
 `<project home>/vision.md`.
+
+Rules of the research, checked by the review of version 1 and by the independent
+check. Every requirement cites its source — a line of `source.md` or of the project's
+product documents; a requirement stronger than its source is marked «расширение» and
+listed in the question on version 2. The threat model, the rigour of checks and the
+stand fit the stage of the product (prototype, pilot, production) that the card or the
+vision files name, else the research records the stage it assumed; no ledgers, hashes,
+signatures or budgets in seconds unless «Готово» asks for them. An epic that brings a
+new system starts with a walking skeleton: its first subtask is the smallest end-to-end
+run, visible with one command; proofs of properties come after. Every subtask is the
+size of one PR (one part of the system, few areas); a subtask that only proves a
+possibility is a spike with a timebox and a verdict, not a PR. The lead decides each
+finding of the independent check by `home/vision.md` («The agent decides») and writes
+its row; only a finding of the engineer's class («Where /flow waits for the engineer»)
+is a question; the decided findings are listed once, in the question on version 2.
 
 `DIR` is `scripts/pipeline/mp-task dir <KEY>`; `N` —
 `python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))["findings"]))' $DIR/challenge-report.json`;
@@ -194,9 +209,9 @@ The first row from the top whose sign holds is the step:
 | status `new`, no `research.md` | 1, not started | `/epic <KEY>`: research |
 | `research.md`, no `research-derive.json` | 1, under way | `/epic <KEY>`: review, version 1 published |
 | `research-derive.json`, no `challenge-report.json` | 2 | `/epic <KEY>`: independent check |
-| `ROWS` < `N` | 3 | `/epic <KEY>`: a question on each remaining finding |
+| `ROWS` < `N` | 3 | `/epic <KEY>`: the lead decides each remaining finding |
 | `ROWS` = `N`, `V` = 1 | 4 | `/epic <KEY>`: version 2 |
-| `V` ≥ 2, `mp-task subtasks <KEY>` empty | 5 | `/epic <KEY>`: the «Подзадачи» question |
+| `V` ≥ 2, `mp-task subtasks <KEY>` empty | 5 | `/epic <KEY>`: the question «Согласовать / Правки» on version 2 |
 | `mp-task subtasks <KEY>` not empty | 6–8 | `/flow <name> <KEY>`, then `/mp-ship flow/<name>` (in Pi the answer «Одобрить» of the flow) |
 
 Statuses of an epic: `new` while the research is written; `planning` with the
@@ -217,9 +232,10 @@ so they are required; everything else is free:
   `**Файлы:**`, `**Документация и карта:**`, `**Зависимости:**`, `**Готово:**`,
   `**Проверки:**`, `**Стенд:**`;
 - `## <n>. Решения по независимой проверке`: the table
-  `| # | Находка | Тип | Решение инженера | Что изменилось |`, no rows in
+  `| # | Находка | Тип | Решение | Что изменилось |`, no rows in
   version 1, one row per finding of `challenge-report.json` added by `/epic`
-  right after each answer, the last column and the line on where the subtasks
+  right after its decision — the lead's `принято: <reason>` or `отклонено: <reason>`,
+  or `инженер: <answer>` for a finding of the engineer's class, the last column and the line on where the subtasks
   of version 1 went filled by version 2; «Находок нет» when there are none;
 - `## Источники`.
 
@@ -303,7 +319,7 @@ Claude skills with these bindings:
 | the manual check, then a typed `/mp-ship flow/<name>` | the stand handed over in the question «Одобрить / Замечания / Стоп»; «Одобрить» runs the `/mp-ship` procedure and the release |
 | the `task-executor` teammate of `/epic` and `SendMessage` | the `executor` role in research mode through `subagent`; the review findings, version 2 and an edit of the subtask list by `subagent({ action: "resume" })`, a fresh `executor` with the research-mode task when the run is not retained |
 | `task-reviewer` and `plan-challenger` of `/epic` | the roles `reviewer` (a review of the document, `outsidePlan` empty) and `challenger` |
-| «Завести и запустить /flow» runs the `flow` skill | the lead reads `integrations/skills/flow/SKILL.md` and follows it in the same chat with `<name> <KEY>` |
+| «Согласовать» on version 2 of `/epic` runs the `flow` skill | the lead reads `integrations/skills/flow/SKILL.md` and follows it in the same chat with `<name> <KEY>` |
 | the derive MCP tools | `mcp__derive__*` through codemode; the upload by `curl` |
 | `CLAUDE_CODE_SESSION_ID` for `mp-task scope` | `PI_SESSION_ID`, exported by Pi's bash |
 | re-typing the command | the same; `/flow <name>` without keys in a project or task chat resumes the keys of the flow score |
@@ -337,10 +353,11 @@ The statuses end at `merged`; `done` stays the engineer's.
 
 The Pi `/epic` keeps its state where «Epics» says, so a restarted Pi continues by
 the signs; a resume of the executor that is no longer retained becomes a fresh
-`executor` with the research-mode task, named in the report. Each finding is one
-`mypi_ask` («Принять» / «Отклонить», an own word is a comment) and its row in the
-table; the «Подзадачи» question has «Завести и запустить /flow» and «Завести», an
-own word edits the list, and one flow name alone creates and runs with that name.
+`executor` with the research-mode task, named in the report. The lead decides the
+findings by «Epics»; a finding of the engineer's class is one `mypi_ask` («Принять» /
+«Отклонить», an own word is a comment) and its row in the table. The question on
+version 2 has «Согласовать» and «Правки»; an own word is a remark, and one flow name
+alone agrees and runs with that name.
 Its answers are not written to `progress.md`. A cancelled `mypi_ask` stops the run;
 only `mp-home-commit` commits what is already written.
 
@@ -434,9 +451,9 @@ One writer per fact; nothing is written twice.
   score with the plan's version («Pi»); the typed `/flow` alone does not agree a
   plan there.
 - Typing `/epic <KEY>` authorizes the research, its publication on derive and,
-  after the engineer's answer to the «Подзадачи» question, `mypi task create
-  --parent <KEY>` for the agreed subtasks. The answer «Завести и запустить /flow»
-  in the epic's chat equals typing `/flow <name> <KEY>`; `/mp-ship` runs only when
+  after the engineer's answer «Согласовать» to the question on version 2, `mypi task
+  create --parent <KEY>` for its subtasks; that answer in the epic's chat also equals
+  typing `/flow <name> <KEY>`; `/mp-ship` runs only when
   typed, except that in Pi this `/flow` is the Pi `/flow`, whose answer «Одобрить»
   stands for `/mp-ship flow/<name>` (below). A parent message is never an answer to these questions.
 - In the chat of a Pi `/flow` the engineer's answer «Одобрить» to the question
