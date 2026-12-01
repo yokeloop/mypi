@@ -11,10 +11,10 @@ import type { SessionRunner } from './session-operations.js';
 import { inputText } from './input-text.js';
 import { InputError } from '../shared/errors.js';
 import { claudeTurnPrompt } from '../infrastructure/transcript/claude-transcript.js';
-import { claudeTurnActions } from '../infrastructure/transcript/claude-turn.js';
-import { piTurnActions } from '../infrastructure/transcript/pi-turn.js';
+import { claudeTurnActions, claudeTurnJournal } from '../infrastructure/transcript/claude-turn.js';
+import { piTurnActions, piTurnJournal } from '../infrastructure/transcript/pi-turn.js';
 import type { TurnAction, TurnActionReader } from '../shared/turn-actions.js';
-import { saveFolder, turnFindings, turnReason } from './turn-check.js';
+import { saveFolder, turnArtifacts, turnFindings, turnReason } from './turn-check.js';
 import type { TurnContext } from './turn-check.js';
 import { frame, parentKey, parentSender, startedByParent } from '../modules/events/public.js';
 import type { TurnPromptReader } from '../modules/events/public.js';
@@ -37,6 +37,29 @@ export async function emitEvent(runner: SessionRunner, c: Of<'event_emit'>, tran
   return { event: result.event, delivered: await deliverPending(runner, result.to!, c.runtime ?? c.session?.runtime, transports, proc) };
 }
 
+type Committed = (path: string) => string | undefined;
+type TurnEntry = { kind: 'decision' | 'stop' | 'artifact'; data: Record<string, unknown> };
+const TURN_BATCH = 200;
+
+async function journalTurn(runner: SessionRunner, agent: 'claude' | 'pi', nativeId: string, entries: TurnEntry[]): Promise<void> {
+  const stops = entries.filter(e => e.kind === 'stop'), rest = entries.filter(e => e.kind !== 'stop');
+  const batches = [...stops.map(e => [e]), ...Array.from({ length: Math.ceil(rest.length / TURN_BATCH) }, (_, i) => rest.slice(i * TURN_BATCH, (i + 1) * TURN_BATCH))];
+  const errors: string[] = [];
+  for (const batch of batches) {
+    try {
+      const { rejected } = await runner.run('journal_turn', { agent, nativeId, entries: batch });
+      for (const r of rejected) errors.push(batch[r.index]!.kind + ': ' + r.error);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (errors.length > 0) throw new Error('Journal entries not written: ' + errors.join('; '));
+}
+
+function quiet(committed: Committed): Committed {
+  return path => { try { return committed(path); } catch { return undefined; } };
+}
+
 function diskTurnContext(home: string, dirs: (string | undefined)[], cwd?: string): TurnContext {
   return { home, tmp: [...new Set(dirs.filter(d => d !== undefined).map(d => resolve(d)))], ...(cwd === undefined ? {} : { cwd }),
     read: path => { try { return readFileSync(path, 'utf8'); } catch { return undefined; } },
@@ -44,7 +67,8 @@ function diskTurnContext(home: string, dirs: (string | undefined)[], cwd?: strin
 }
 
 export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: string, transports: EventTransports = {}, proc = '/proc',
-  readPrompt: TurnPromptReader = claudeTurnPrompt, readActions: TurnActionReader = claudeTurnActions
+  readPrompt: TurnPromptReader = claudeTurnPrompt, readActions: TurnActionReader = claudeTurnActions, readJournal = claudeTurnJournal,
+  committed: Committed = () => undefined
 ): Promise<{ event: number | null; delivered: number[]; reason: string | null }> {
   const session = { agent: 'claude' as const, nativeId: c.nativeId, pid: c.pid, ...(c.runtime === undefined ? {} : { runtime: c.runtime }) };
   let failure: unknown;
@@ -65,8 +89,40 @@ export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: st
   const result = await emitEvent(runner, { name: 'event_emit', kind: 'turn_end', message: c.message, session,
     ...(c.envScope === undefined ? {} : { envScope: c.envScope }),
     ...(c.transcript === undefined ? {} : { transcript: c.transcript }) }, transports, proc, readPrompt);
+  try {
+    const entries: { kind: 'decision' | 'stop' | 'artifact'; data: Record<string, unknown> }[] = [];
+    if (c.message.trim()) entries.push({ kind: 'stop', data: { text: c.message, agent: 'claude', session: c.nativeId } });
+    const journal = c.transcript === undefined ? undefined : readJournal(c.transcript);
+    if (journal !== undefined) {
+      for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir(), c.scratchpad], c.cwd), journal.published, quiet(committed))) {
+        entries.push({ kind: 'artifact', data });
+      }
+      for (const d of journal.decisions) entries.push({ kind: 'decision', data: { by: 'engineer', question: d.question, options: d.options,
+        chosen: d.chosen, session: c.nativeId, call: d.call } });
+    }
+    await journalTurn(runner, 'claude', c.nativeId, entries);
+  } catch (error) {
+    failure ??= error;
+  }
   if (failure !== undefined) throw failure;
   return { ...result, reason: null };
+}
+
+export async function turnDecision(runner: SessionRunner, c: Of<'turn_decision'>): Promise<string> {
+  await journalTurn(runner, c.agent, c.nativeId, c.decisions.map(d => ({ kind: 'decision',
+    data: { by: 'engineer', question: d.question, options: d.options, chosen: d.chosen, session: c.nativeId, call: d.call } })));
+  return '';
+}
+
+export async function turnRecord(runner: SessionRunner, c: Of<'turn_record'>, home: string, readJournal = piTurnJournal,
+  committed: Committed = () => undefined): Promise<string> {
+  const journal = readJournal(c.file, c.since);
+  if (journal === undefined) return '';
+  const entries: { kind: 'stop' | 'artifact'; data: Record<string, unknown> }[] = [];
+  if (journal.stop.trim()) entries.push({ kind: 'stop', data: { text: journal.stop, agent: 'pi', session: c.nativeId } });
+  for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir()]), journal.published, quiet(committed))) entries.push({ kind: 'artifact', data });
+  await journalTurn(runner, 'pi', c.nativeId, entries);
+  return '';
 }
 
 export async function turnCheck(runner: SessionRunner, c: Of<'turn_check'>, home: string,

@@ -19,7 +19,7 @@ Seven lenses, in this order:
 6. **Docs and public contracts.** Statements in the repository's own docs — README, docs/, a changelog it keeps — and in the level's entry in home (`INDEX.md`) that the diff made false or incomplete; a renamed or reshaped public export whose consumers or docs were not updated.
 7. **Weakened checks.** A test skipped or deleted, a lint-ignore added, an assertion lowered to get green — a finding, never a pass.
 
-Also findings: comments added in code (the repository keeps none), non-English commit messages.
+Also findings: comments added in code (the repository keeps none), non-English commit messages, engineer cannot judge — text the diff brings to the engineer for a decision (a plan, a question, a report, a prompt that asks the engineer) without the context, with a new term left unexplained, or without what each option leads to and one recommendation («How to ask when a question is needed» in `home/vision.md`).
 
 Discipline:
 
@@ -28,4 +28,4 @@ Discipline:
 - You may be called once more on the fixed diff: same bar, no new lenses invented to stay busy.
 - Bash is for reading: git diff, git log, git show, grep, sed -n, cat. Never a command that writes a file, the index, a ref or a remote.
 
-Your final answer is the structured output your schema defines; prose outside it is not read. `blocking` is what must be fixed before the merge, `advice` what the lead weighs. `status` is `changes_required` when at least one finding is `blocking`, else `approved`; no findings — `approved` with an empty list, without invented nitpicks. Each finding: `severity`, `lens` (1–7; null for the two extra findings), `file`, `line` (null when the finding has no line), `problem`, `evidence`, `fix`. `outsidePlan` — the changed files no step of the plan names, an empty list when there are none.
+Your final answer is the structured output your schema defines; prose outside it is not read. `blocking` is what must be fixed before the merge, `advice` what the lead weighs. `status` is `changes_required` when at least one finding is `blocking`, else `approved`; no findings — `approved` with an empty list, without invented nitpicks. Each finding: `severity`, `lens` (1–7; null for the three extra findings), `file`, `line` (null when the finding has no line), `problem`, `evidence`, `fix`. `outsidePlan` — the changed files no step of the plan names, an empty list when there are none.

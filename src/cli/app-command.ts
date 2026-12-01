@@ -1,7 +1,8 @@
 import { homedir } from 'node:os';
-import type { AppCommand, Artifact, EventType, TextInput } from '../app/commands.js';
+import type { AppCommand, Artifact, EventType, RecordKind, TextInput } from '../app/commands.js';
+import { RECORD_KINDS } from '../app/commands.js';
 import { readInputFile } from '../app/input-text.js';
-import { captureInput, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
+import { captureInput, commandText, decisionInput, hookInput, notificationInput, promptInput, questionInput, sessionHint, stopInput } from '../app/session-input.js';
 import { resolveApiTokensPath } from '../app/api-tokens.js';
 import { InputError } from '../shared/errors.js';
 import { PAGE_LIMIT_DEFAULT } from '../shared/page.js';
@@ -34,7 +35,13 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
     case 'note': return { name: 'note_add', title: a[0]!, body: source(1), scope };
     case 'error': return { name: 'error_add', project: a[0]!, text: a[1]! };
     case 'project resolve': return { name: 'project_resolve', path: a[0]! };
-    case 'project flow': return { name: 'project_flow', project: a[0]! };
+    case 'project flow': {
+      const value = opt('question-check-threshold');
+      if (value === undefined) return { name: 'project_flow', project: a[0]! };
+      const threshold = Number(value);
+      if (value.trim() === '' || !Number.isFinite(threshold)) throw new InputError('--question-check-threshold must be a number from 0 to 1');
+      return { name: 'project_flow', project: a[0]!, questionCheckThreshold: threshold };
+    }
     case 'project relativize': return { name: 'project_relativize', apply: Boolean(o['apply']) };
     case 'project remove': return { name: 'project_remove', identity: a[0]!, expectedCode: required('expected-code') };
     case 'org remove': return { name: 'org_remove', org: a[0]! };
@@ -45,7 +52,19 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
         ...(opt('max-chars') === undefined ? {} : { maxChars: Number(opt('max-chars')) }),
         ...(hint === undefined ? {} : { session: hint }), caller: { pid: parentPid, ...runtime } };
     }
-    case 'journal add': return { name: 'journal_add', text: a[0]!, scope: journalScope };
+    case 'journal add': {
+      const kind = opt('kind');
+      if (kind === undefined) {
+        if (a[0] === undefined || opt('data') !== undefined) throw new InputError('journal add needs <text>, or --kind with --data');
+        return { name: 'journal_add', text: a[0], scope: journalScope };
+      }
+      if (!(RECORD_KINDS as readonly string[]).includes(kind)) throw new InputError('--kind must be one of ' + RECORD_KINDS.join(', '));
+      if (a[0] !== undefined) throw new InputError('Use <text> or --kind with --data, not both');
+      let data: unknown;
+      try { data = JSON.parse(required('data')); } catch (e) { if (e instanceof InputError) throw e; data = undefined; }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new InputError('--data must be a JSON object');
+      return { name: 'journal_record', scope: journalScope, kind: kind as RecordKind, data: data as Record<string, unknown> };
+    }
     case 'journal import': return { name: 'journal_import' };
     case 'journal read': return { name: 'journal_read', scope: o['all'] ? 'all' : journalScope,
       ...(opt('from') === undefined ? {} : { from: opt('from')! }),
@@ -129,13 +148,18 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
     case 'session prompt': {
       const agent = required('agent');
       if (agent !== 'claude' && agent !== 'pi') throw new InputError('--agent must be claude or pi');
-      let input: { nativeId: string; counted: boolean };
+      let input: { nativeId: string; counted: boolean; command?: string };
       if (o['hook']) {
         if (agent !== 'claude') throw new InputError('--hook is only for --agent claude');
-        if (opt('native-id') !== undefined) throw new InputError('Use --hook or --native-id, not both');
+        if (opt('native-id') !== undefined || opt('command') !== undefined) throw new InputError('Use --hook or --native-id, not both');
         input = promptInput(readInputFile(0));
-      } else input = { nativeId: required('native-id'), counted: true };
-      return { name: 'session_prompt', agent, nativeId: input.nativeId, counted: input.counted, ...(o['no-deliver'] ? { noDeliver: true } : {}), ...runtime };
+      } else {
+        if (opt('command') !== undefined && agent !== 'pi') throw new InputError('--command is only for --agent pi');
+        const command = opt('command') === undefined ? undefined : commandText(opt('command')!);
+        input = { nativeId: required('native-id'), counted: true, ...(command === undefined ? {} : { command }) };
+      }
+      return { name: 'session_prompt', agent, nativeId: input.nativeId, counted: input.counted, ...(o['no-deliver'] ? { noDeliver: true } : {}),
+        ...(input.command === undefined ? {} : { command: input.command }), ...runtime };
     }
     case 'session unregister': return { name: 'session_unregister', pid: Number(required('pid')), ...runtime };
     case 'session forget': return { name: 'session_forget', key: a[0]!, ...runtime };
@@ -178,6 +202,31 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
       if (required('agent') !== 'pi') throw new InputError('--agent must be pi');
       return { name: 'turn_check', agent: 'pi', file: required('file'), key: required('key'),
         ...(opt('since') === undefined ? {} : { since: opt('since')! }) };
+    }
+    case 'turn decision': {
+      if (!o['hook']) throw new InputError('turn decision requires --hook');
+      const input = decisionInput(readInputFile(0));
+      return { name: 'turn_decision', agent: 'claude', nativeId: input.nativeId, decisions: input.decisions };
+    }
+    case 'turn record': {
+      if (required('agent') !== 'pi') throw new InputError('--agent must be pi');
+      return { name: 'turn_record', agent: 'pi', nativeId: required('native-id'), file: required('file'),
+        ...(opt('since') === undefined ? {} : { since: opt('since')! }) };
+    }
+    case 'ask check': {
+      if (o['hook']) {
+        if (['agent', 'native-id', 'file', 'call', 'question', 'options'].some(key => o[key] !== undefined)) throw new InputError('ask check --hook takes no other options');
+        return { name: 'ask_check', hook: questionInput(readInputFile(0)) };
+      }
+      const agent = opt('agent'), nativeId = opt('native-id');
+      if (agent !== undefined && agent !== 'claude' && agent !== 'pi') throw new InputError('--agent must be claude or pi');
+      if ((agent === undefined) !== (nativeId === undefined)) throw new InputError('Use --agent with --native-id');
+      let options: unknown;
+      try { options = JSON.parse(required('options')); } catch (e) { if (e instanceof InputError) throw e; options = undefined; }
+      if (!Array.isArray(options) || options.some(option => typeof option !== 'string')) throw new InputError('--options must be a JSON array of strings');
+      const hint = agent === undefined ? sessionHint(env, parentPid) : { agent: agent as 'claude' | 'pi', nativeId: nativeId! };
+      return { name: 'ask_check', ...(hint === undefined ? {} : { agent: hint.agent, nativeId: hint.nativeId }), question: required('question'),
+        options: options as string[], ...(opt('file') === undefined ? {} : { file: opt('file')! }), ...(opt('call') === undefined ? {} : { call: opt('call')! }) };
     }
     case 'archive capture': {
       const agent = required('agent');

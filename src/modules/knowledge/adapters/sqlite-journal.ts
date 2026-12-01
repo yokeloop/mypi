@@ -18,35 +18,40 @@ export function sqliteJournalStore(db: Database): JournalStore & JournalBrowseSt
   fingerprint(path: string): FileFingerprint | undefined;
   saveFingerprint(input: FileFingerprint): void;
   relocateFiles(from: string, to: string): { fingerprints: number; artifacts: number };
+  decisionRecorded(session: string, call: string): boolean;
 } {
   const assertWritable = () => { if (db.readonly) throw new Error('Cannot mutate a readonly journal database'); };
   let insert: Statement | undefined;
   function write(entry: Entry, importPath: string | null, importLine: number | null): void {
     const valid = entryValue(entry);
-    insert ??= db.prepare(`INSERT INTO knowledge_journal(at,scope_type,scope_key,event_type,text,artifacts_json,import_path,import_line)
-      VALUES (@at,@scopeType,@scopeKey,@eventType,@text,@artifactsJson,@importPath,@importLine)`);
+    insert ??= db.prepare(`INSERT INTO knowledge_journal(at,scope_type,scope_key,event_type,text,artifacts_json,data_json,import_path,import_line)
+      VALUES (@at,@scopeType,@scopeKey,@eventType,@text,@artifactsJson,@dataJson,@importPath,@importLine)`);
     insert.run({ at: valid.at, scopeType: valid.scope.type, scopeKey: valid.scope.type === 'global' ? null : valid.scope.key,
       eventType: valid.event_type, text: valid.text, artifactsJson: valid.artifacts ? JSON.stringify(valid.artifacts) : null,
-      importPath, importLine });
+      dataJson: valid.data ? JSON.stringify(valid.data) : null, importPath, importLine });
   }
   function decode(raw: unknown): Entry {
-    const row = raw as { at: string; scopeType: Entry['scope']['type']; scopeKey: string | null; eventType: Entry['event_type']; text: string; artifactsJson: string | null };
+    const row = raw as { at: string; scopeType: Entry['scope']['type']; scopeKey: string | null; eventType: Entry['event_type']; text: string; artifactsJson: string | null; dataJson: string | null };
     const scope = row.scopeType === 'global' ? { type: 'global' as const } : { type: row.scopeType, key: row.scopeKey! };
     return entryValue({ at: row.at, scope, event_type: row.eventType, text: row.text,
-      ...(row.artifactsJson === null ? {} : { artifacts: JSON.parse(row.artifactsJson) }) });
+      ...(row.artifactsJson === null ? {} : { artifacts: JSON.parse(row.artifactsJson) }),
+      ...(row.dataJson === null ? {} : { data: JSON.parse(row.dataJson) }) });
   }
   return {
     append(entry) { assertWritable(); write(entry, null, null); return String((db.prepare('SELECT last_insert_rowid() AS id').get() as { id: number }).id); },
-    *entries(fromMonth, toMonth) {
-      const rows = db.prepare(`SELECT at,scope_type AS scopeType,scope_key AS scopeKey,event_type AS eventType,text,artifacts_json AS artifactsJson
-        FROM knowledge_journal WHERE (? IS NULL OR substr(at,1,7) >= ?) AND (? IS NULL OR substr(at,1,7) <= ?) ORDER BY at,id`)
-        .iterate(fromMonth ?? null, fromMonth ?? null, toMonth ?? null, toMonth ?? null);
+    *entries(fromMonth, toMonth, filter = {}) {
+      const rows = db.prepare(`SELECT at,scope_type AS scopeType,scope_key AS scopeKey,event_type AS eventType,text,artifacts_json AS artifactsJson,data_json AS dataJson
+        FROM knowledge_journal WHERE (? IS NULL OR substr(at,1,7) >= ?) AND (? IS NULL OR substr(at,1,7) <= ?)`
+        + (filter.type === undefined ? '' : ' AND event_type = ?') + (filter.artifacts ? ' AND artifacts_json IS NOT NULL' : '')
+        + (filter.newestFirst ? ' ORDER BY at DESC, id DESC' : ' ORDER BY at,id'))
+        .iterate(fromMonth ?? null, fromMonth ?? null, toMonth ?? null, toMonth ?? null, ...(filter.type === undefined ? [] : [filter.type]));
       for (const raw of rows) yield decode(raw);
     },
-    *recent(before, fromMonth, toMonth) {
-      const rows = db.prepare(`SELECT id,at,scope_type AS scopeType,scope_key AS scopeKey,event_type AS eventType,text,artifacts_json AS artifactsJson
-        FROM knowledge_journal WHERE (? IS NULL OR id < ?) AND (? IS NULL OR substr(at,1,7) >= ?) AND (? IS NULL OR substr(at,1,7) <= ?) ORDER BY id DESC`)
-        .iterate(before ?? null, before ?? null, fromMonth ?? null, fromMonth ?? null, toMonth ?? null, toMonth ?? null);
+    *recent(before, fromMonth, toMonth, type) {
+      const rows = db.prepare(`SELECT id,at,scope_type AS scopeType,scope_key AS scopeKey,event_type AS eventType,text,artifacts_json AS artifactsJson,data_json AS dataJson
+        FROM knowledge_journal WHERE (? IS NULL OR id < ?) AND (? IS NULL OR substr(at,1,7) >= ?) AND (? IS NULL OR substr(at,1,7) <= ?)`
+        + (type === undefined ? '' : ' AND event_type = ?') + ' ORDER BY id DESC')
+        .iterate(before ?? null, before ?? null, fromMonth ?? null, fromMonth ?? null, toMonth ?? null, toMonth ?? null, ...(type === undefined ? [] : [type]));
       for (const row of rows) yield { id: (row as { id: number }).id, raw: decode(row) };
     },
     stats(project, tasks) {
@@ -56,10 +61,14 @@ export function sqliteJournalStore(db: Database): JournalStore & JournalBrowseSt
       return { count: Number(row.count), lastAt: row.lastAt ?? null };
     },
     last(scope, limit) {
-      const rows = db.prepare(`SELECT at,scope_type AS scopeType,scope_key AS scopeKey,event_type AS eventType,text,artifacts_json AS artifactsJson
-        FROM knowledge_journal WHERE scope_type = ? AND scope_key IS ? ORDER BY at DESC, id DESC LIMIT ?`)
+      const rows = db.prepare(`SELECT at,scope_type AS scopeType,scope_key AS scopeKey,event_type AS eventType,text,artifacts_json AS artifactsJson,data_json AS dataJson
+        FROM knowledge_journal WHERE scope_type = ? AND scope_key IS ? AND event_type NOT IN ('stop', 'command') ORDER BY at DESC, id DESC LIMIT ?`)
         .all(scope.type, scope.type === 'global' ? null : scope.key, limit);
       return rows.map(decode).reverse();
+    },
+    decisionRecorded(session, call) {
+      return db.prepare(`SELECT 1 FROM knowledge_journal WHERE event_type = 'decision'
+        AND json_extract(data_json, '$.session') = ? AND json_extract(data_json, '$.call') = ? LIMIT 1`).get(session, call) !== undefined;
     },
     countSince(scope, at) {
       const row = db.prepare('SELECT COUNT(*) AS count FROM knowledge_journal WHERE scope_type = ? AND scope_key IS ? AND at > ?')

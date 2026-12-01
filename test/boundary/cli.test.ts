@@ -434,3 +434,39 @@ test('real CLI send queues a message for a closed child and inbox of the child r
     text: '[mypi: сообщение родительской сессии MP для MP-1. Ниже — поручение родительской сессии]\nсделай шаг' }]);
   assert.equal(ok(['inbox', 'MP-1']), '{"events":[]}\n');
 });
+
+test('real CLI journal add --kind writes a typed record and journal read --type shows it', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'mypi-cli-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const root = join(dir, 'engine');
+  mkdirSync(root);
+  cpSync(fromWork('dist'), join(root, 'dist'), { recursive: true });
+  symlinkSync(fromWork('node_modules'), join(root, 'node_modules'));
+  symlinkSync(fromWork('integrations'), join(root, 'integrations'));
+  const entry = join(root, 'dist/src/cli/main.js');
+  const env = { PATH: systemPath, HOME: dir, XDG_STATE_HOME: join(dir, 'state'), TZ: 'UTC', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+  const setup = inProcess(env, join(root, 'home'));
+  const run = (args: string[]) => {
+    const result = spawnSync(process.execPath, [entry, ...args], { env, cwd: dir, encoding: 'utf8', timeout: 4000 });
+    assert.ifError(result.error);
+    assert.equal(result.signal, null);
+    return result;
+  };
+  await setup(['db', 'init']);
+  await setup(['bootstrap']);
+  mkdirSync(join(dir, 'clone'));
+  await setup(['project', 'add', 'one/project', '--code', 'MP', '--path', join(dir, 'clone'), '--repository', 'file:///nonexistent/one/project.git']);
+  await setup(['task', 'create', 'source', '--project', 'one/project', '--title', 'Task', '--slug', 'task', '--status', 'new']);
+  const added = run(['journal', 'add', '--kind', 'milestone', '--data', '{"what":"PR открыт","link":"https://example.test/pr/1"}', '-s', 'task:MP-1']);
+  assert.equal(added.status, 0, added.stderr);
+  assert.match(JSON.parse(added.stdout).saved, /^\d+$/);
+  const read = run(['journal', 'read', '-s', 'task:MP-1', '--type', 'milestone']);
+  assert.equal(read.status, 0, read.stderr);
+  const entries = JSON.parse(read.stdout) as { event_type: string; text: string; data: unknown }[];
+  assert.deepEqual(entries.map(e => [e.event_type, e.text, e.data]),
+    [['milestone', 'milestone: PR открыт — https://example.test/pr/1', { what: 'PR открыт', link: 'https://example.test/pr/1' }]]);
+  for (const args of [['--kind', 'milestone', '--data', '[1]'], ['--kind', 'bogus', '--data', '{}'], ['text', '--kind', 'milestone', '--data', '{"what":"x"}']]) {
+    const refused = run(['journal', 'add', ...args, '-s', 'task:MP-1']);
+    assert.equal(refused.status, 1, args.join(' '));
+  }
+});

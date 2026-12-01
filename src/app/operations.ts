@@ -83,6 +83,10 @@ const operations = {
     const entry = r.journal.record(resolveScope(i.scope, app.projects), i.text);
     return { saved: app.serialize(() => r.journal.append(entry)) };
   }),
+  journal_record: (t, i) => records(t, (app, r) => {
+    const entry = r.journal.recordKind(resolveScope(i.scope, app.projects), i.kind, i.data);
+    return { saved: app.serialize(() => r.journal.append(entry)) };
+  }),
   context_guard: (t, i) => db(t, true, app => app.readSnapshot(() => ({ frozen: [...frozenArtifacts(app.journalStore)],
     fingerprints: (i.paths ?? []).flatMap(path => app.journalStore.fingerprint(path) ?? []) }))),
   context_base: (t, i) => db(t, true, app => {

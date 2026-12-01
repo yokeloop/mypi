@@ -335,7 +335,8 @@ test('pi extension continues the turn once with the save check and reports the f
   end('final');
   assert.equal(await before(), undefined);
   await settle();
-  assert.deepEqual(pi.calls.slice(from), [check('--since', 'e9'), emit('--message=final'), capture(file)]);
+  assert.deepEqual(pi.calls.slice(from), [check('--since', 'e9'), emit('--message=final'),
+    ['node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', 's1', '--file', file, '--since', 'e9'], { cwd: root, timeout: 5000 }], capture(file)]);
 
   const keyless = stub();
   install(keyless.api, root, serve, undefined);
@@ -372,6 +373,7 @@ test('pi extension emits no events without a registered key', async () => {
 
 test('pi extension captures the session file into the archive after every settled turn and runs nothing without one', async t => {
   const capture = (file: string) => ['node', [cli, 'archive', 'capture', '--agent', 'pi', '--file', file], { cwd: root, timeout: 5000 }];
+  const record = (file: string) => ['node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', 's1', '--file', file], { cwd: root, timeout: 5000 }];
   const pi = stub();
   const settle = () => pi.handlers.get('agent_settled')!(undefined, pi.ctx);
   install(pi.api, root, serve, undefined);
@@ -384,9 +386,9 @@ test('pi extension captures the session file into the archive after every settle
   assert.deepEqual(pi.calls.slice(before), []);
   const file = pi.state.file = '/s/2026-11-07T10-00-00-000Z_s1.jsonl';
   await settle();
-  assert.deepEqual(pi.calls.slice(before), [capture(file)]);
+  assert.deepEqual(pi.calls.slice(before), [record(file), capture(file)]);
   await settle();
-  assert.deepEqual(pi.calls.slice(before), [capture(file), capture(file)]);
+  assert.deepEqual(pi.calls.slice(before), [record(file), capture(file), record(file), capture(file)]);
   pi.state.result = () => { throw new Error('spawn node ENOENT'); };
   await settle();
   assert.deepEqual(pi.calls.at(-1), capture(file));
@@ -403,7 +405,8 @@ test('pi extension captures the session file into the archive after every settle
   await settled();
   parent.handlers.get('agent_end')!({ messages: [{ role: 'assistant', content: [{ type: 'text', text: 'done' }] }] }, parent.ctx);
   await parent.handlers.get('agent_settled')!(undefined, parent.ctx);
-  assert.deepEqual(parent.calls.slice(-2), [['node', [cli, 'event', 'emit', '--from', 'MP-12', '--to', 'MP', '--message=done'], { cwd: root, timeout: 5000 }], capture(file)]);
+  assert.deepEqual(parent.calls.slice(-3), [['node', [cli, 'event', 'emit', '--from', 'MP-12', '--to', 'MP', '--message=done'], { cwd: root, timeout: 5000 }],
+    record(file), capture(file)]);
 
   const keyless = stub();
   install(keyless.api, root, serve, undefined);
@@ -414,6 +417,111 @@ test('pi extension captures the session file into the archive after every settle
   await keyless.handlers.get('agent_settled')!(undefined, keyless.ctx);
   assert.deepEqual(keyless.calls.at(-1), capture(file));
   assert(keyless.calls.every(call => (call[1] as string[])[1] !== 'event'));
+});
+
+test('pi extension records the turn on every settle with the previous since', async () => {
+  const file = '/s/2026-11-07T10-00-00-000Z_s1.jsonl';
+  const record = (...since: string[]) => ['node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', 's1', '--file', file, ...since], { cwd: root, timeout: 5000 }];
+  const records = (calls: unknown[][]) => calls.filter(call => (call[1] as string[])[1] === 'turn' && (call[1] as string[])[2] === 'record');
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  pi.state.file = file;
+  await pi.start('startup');
+  const settle = () => pi.handlers.get('agent_settled')!(undefined, pi.ctx);
+  pi.state.leaf = 'e3';
+  await settle();
+  pi.state.leaf = 'e8';
+  await settle();
+  await settle();
+  assert.deepEqual(records(pi.calls), [record(), record('--since', 'e3'), record('--since', 'e8')]);
+  const keyless = stub();
+  install(keyless.api, root, serve, undefined);
+  keyless.state.result = (_command, args) => args[1] === 'session' ? { code: 1, killed: false, stdout: '', stderr: 'failed\n' }
+    : { code: 0, killed: false, stdout: '# mypi warmup: global\n', stderr: '' };
+  keyless.state.file = file;
+  await keyless.start('startup');
+  await keyless.handlers.get('agent_settled')!(undefined, keyless.ctx);
+  assert.deepEqual(records(keyless.calls), []);
+});
+
+test('pi extension mypi_ask records the engineer\'s answer as a decision', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  await pi.start('startup');
+  const registration = pi.state.result;
+  pi.state.result = (command, args) => args[1] === 'ask' ? { code: 0, killed: false, stdout: '{"ask":true}\n', stderr: '' } : registration(command, args);
+  const tool = pi.tools.get('mypi_ask');
+  const ask = async (answers: (string | undefined)[]) => {
+    const ctx = { hasUI: true, ui: { async select() { return answers.shift(); }, async input() { return answers.shift(); } } };
+    const before = pi.calls.length;
+    const result = await tool.execute('call-1', { question: 'Q?\n\nWhy.', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx);
+    return { result, calls: pi.calls.slice(before) };
+  };
+  const askCheck = ['node', [cli, 'ask', 'check', '--agent', 'pi', '--native-id', 's1', '--call', 'call-1', '--question', 'Q?\n\nWhy.', '--options', '["A","B"]'],
+    { cwd: root, timeout: 20000 }];
+  const decision = (chosen: string) => ['node', [cli, 'journal', 'add', '--kind', 'decision', '--data',
+    JSON.stringify({ by: 'engineer', question: 'Q?\n\nWhy.', options: ['A', 'B'], chosen, session: 's1' }), '-s', 'task:MP-12'], { cwd: root, timeout: 5000 }];
+  const own = 'Своё решение целиком: ' + 'слово '.repeat(200).trim();
+  const typed = await ask(['Своё слово', own]);
+  assert.deepEqual(typed.result.details, { answer: own, custom: true });
+  assert.deepEqual(typed.calls, [askCheck, decision(own)]);
+  assert.deepEqual((await ask(['B'])).calls, [askCheck, decision('B')]);
+  const explained = await ask(['Не понимаю вопрос — поясни']);
+  assert.deepEqual(explained.result.details, { answer: null, explain: true });
+  assert.deepEqual(explained.calls, [askCheck]);
+  assert.deepEqual((await ask([undefined])).calls, []);
+  pi.state.result = () => { throw new Error('spawn node ENOENT'); };
+  assert.deepEqual((await ask(['A (рекомендую)'])).result.details, { answer: 'A', custom: false });
+});
+
+test('pi extension mypi_ask returns a noise question without asking and asks when the check fails', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  await pi.start('startup');
+  const registration = pi.state.result;
+  let check = { code: 0, killed: false, stdout: '{"ask":false,"chosen":"A","reason":"r"}\n', stderr: '' };
+  pi.state.result = (command, args) => args[1] === 'ask' ? check : registration(command, args);
+  const tool = pi.tools.get('mypi_ask');
+  const shown: string[] = [];
+  const ctx = { hasUI: true, ui: { async select() { shown.push('select'); return 'B'; }, async input() { shown.push('input'); return undefined; },
+    async custom() { shown.push('custom'); return 'B'; } } };
+  const emitted = pi.emits.length;
+  const before = pi.calls.length;
+  const result = await tool.execute('call-2', { question: 'Go on?', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx);
+  assert.deepEqual(result.details, { answer: 'A', custom: false, decidedBy: 'question-check', reason: 'r' });
+  assert.deepEqual(shown, []);
+  assert.equal(pi.emits.length, emitted);
+  assert.deepEqual(pi.calls.slice(before).map(call => (call[1] as string[]).slice(1, 3)), [['ask', 'check']]);
+  check = { code: 1, killed: false, stdout: '', stderr: 'failed' };
+  assert.deepEqual((await tool.execute('call-3', { question: 'Go on?', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx)).details,
+    { answer: 'B', custom: false });
+  assert.deepEqual(shown, ['select']);
+});
+
+test('pi extension mypi_ask shows the re-ask after «Не понимаю вопрос — поясни» without the check', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  await pi.start('startup');
+  const registration = pi.state.result;
+  let check = { code: 0, killed: false, stdout: '{"ask":true}\n', stderr: '' };
+  pi.state.result = (command, args) => args[1] === 'ask' ? check : registration(command, args);
+  const tool = pi.tools.get('mypi_ask');
+  const answers = ['Не понимаю вопрос — поясни', 'B'];
+  const ctx = { hasUI: true, ui: { async select() { return answers.shift(); }, async input() { return undefined; } } };
+  const checks = async (run: () => Promise<{ details: unknown }>) => {
+    const before = pi.calls.length;
+    const result = await run();
+    return { details: result.details, checks: pi.calls.slice(before).filter(call => (call[1] as string[])[1] === 'ask').length };
+  };
+  const call = (id: string) => () => tool.execute(id, { question: 'Go on?', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx);
+  assert.deepEqual(await checks(call('c1')), { details: { answer: null, explain: true }, checks: 1 });
+  check = { code: 0, killed: false, stdout: '{"ask":false,"chosen":"A","reason":"r"}\n', stderr: '' };
+  assert.deepEqual(await checks(call('c2')), { details: { answer: 'B', custom: false }, checks: 0 });
+  assert.deepEqual(await checks(call('c3')), { details: { answer: 'A', custom: false, decidedBy: 'question-check', reason: 'r' }, checks: 1 });
 });
 
 test('pi extension /open runs mypi open and notifies its result', async () => {
@@ -523,12 +631,18 @@ test('pi extension mypi_ask asks one question with the recommendation first and 
   assert.deepEqual(recommended.result.details, { answer: 'A', custom: false });
   assert.equal(recommended.result.content[0].text, JSON.stringify({ answer: 'A', custom: false }));
   assert.equal(recommended.result.isError, undefined);
-  assert.deepEqual(recommended.selects, [['Q?', ['A (рекомендую)', 'B', 'Своё слово'], { signal: recommended.signal }]]);
+  assert.deepEqual(recommended.selects, [['Q?', ['A (рекомендую)', 'B', 'Не понимаю вопрос — поясни', 'Своё слово'], { signal: recommended.signal }]]);
   assert.deepEqual(recommended.inputs, []);
   assert.deepEqual(recommended.emits, pair);
   const b = await ask(['B']);
   assert.deepEqual(b.result.details, { answer: 'B', custom: false });
   assert.deepEqual(b.emits, pair);
+  const explain = await ask(['Не понимаю вопрос — поясни']);
+  assert.deepEqual(explain.result.details, { answer: null, explain: true });
+  assert.equal(explain.result.content[0].text, JSON.stringify({ answer: null, explain: true }));
+  assert.equal(explain.result.isError, undefined);
+  assert.deepEqual(explain.inputs, []);
+  assert.deepEqual(explain.emits, pair);
   const own = await ask(['Своё слово', ' текст ']);
   assert.deepEqual(own.result.details, { answer: 'текст', custom: true });
   assert.deepEqual(own.inputs, [['Своё слово:', undefined, { signal: own.signal }]]);
@@ -599,11 +713,11 @@ test('pi extension mypi_ask in the TUI draws its own screen: paragraphs, options
     const emits = () => pi.emits.slice(from);
     return { result, inputs, selects, seen, controller, keys, emits, render: () => seen.component.render(columns) as string[] };
   };
-  const tail = ['› A (рекомендую)', '  B', '  Своё слово', '↑↓ выбор · ←→ текст · Enter · Esc'];
+  const tail = ['› A (рекомендую)', '  B', '  Не понимаю вопрос — поясни', '  Своё слово', '↑↓ выбор · ←→ текст · Enter · Esc'];
   const within = (lines: string[], rows: number) => {
     assert.ok(lines.length <= rows);
     for (const line of lines) assert.ok(cellWidth(line) <= 40, line);
-    assert.deepEqual(lines.slice(-4), tail);
+    assert.deepEqual(lines.slice(-5), tail);
   };
   const short = open('Факт один.\n\nФакт два.');
   assert.deepEqual(short.seen.opts, { overlay: true, overlayOptions: { width: '100%', maxHeight: '100%', anchor: 'bottom-center' }, blocked: { kind: 'question', message: 'mypi_ask' } });
@@ -612,7 +726,7 @@ test('pi extension mypi_ask in the TUI draws its own screen: paragraphs, options
   within(shortLines, 20);
   assert.equal(shortLines[0], '─'.repeat(40));
   assert.equal(cellWidth(shortLines[0]!), 40);
-  assert.deepEqual(shortLines.slice(1, -4), ['Факт один.', '', 'Факт два.', '']);
+  assert.deepEqual(shortLines.slice(1, -5), ['Факт один.', '', 'Факт два.', '']);
   assert.deepEqual(short.emits(), [pair[0]]);
   short.keys('tui.select.confirm');
   assert.deepEqual((await short.result).details, { answer: 'A', custom: false });
@@ -625,21 +739,21 @@ test('pi extension mypi_ask in the TUI draws its own screen: paragraphs, options
   within(first, 20);
   assert.equal(first.length, 20);
   assert.equal(first[1], '');
-  assert.deepEqual(first.slice(2, 14), lines.slice(0, 12));
-  assert.equal(first[14], `↓ ещё ${lines.length - 12} строк`);
+  assert.deepEqual(first.slice(2, 13), lines.slice(0, 11));
+  assert.equal(first[13], `↓ ещё ${lines.length - 11} строк`);
   long.keys('tui.editor.cursorRight');
   const second = long.render();
   within(second, 20);
-  assert.equal(second[1], '↑ ещё 12 строк');
-  assert.equal(second[2], lines[12]);
+  assert.equal(second[1], '↑ ещё 11 строк');
+  assert.equal(second[2], lines[11]);
   assert.ok(long.seen.renders > 0);
   long.keys('tui.editor.cursorRight', 'tui.editor.cursorRight', 'tui.editor.cursorRight', 'tui.editor.cursorRight', 'tui.editor.cursorRight');
   const end = long.render();
   within(end, 20);
-  assert.equal(end[14], '— конец вопроса —');
-  assert.deepEqual(end.slice(2, 14), lines.slice(-12));
+  assert.equal(end[13], '— конец вопроса —');
+  assert.deepEqual(end.slice(2, 13), lines.slice(-11));
   long.keys('tui.editor.cursorLeft');
-  assert.deepEqual(long.render().slice(2, 14), lines.slice(lines.length - 24, lines.length - 12));
+  assert.deepEqual(long.render().slice(2, 13), lines.slice(lines.length - 22, lines.length - 11));
   long.keys('tui.select.cancel');
   const cancelled = await long.result;
   assert.deepEqual(cancelled.details, { answer: null, cancelled: true });
@@ -648,7 +762,7 @@ test('pi extension mypi_ask in the TUI draws its own screen: paragraphs, options
   const paged = open(question);
   paged.render();
   paged.keys('tui.select.pageDown');
-  assert.equal(paged.render()[2], lines[12]);
+  assert.equal(paged.render()[2], lines[11]);
   paged.keys('tui.select.pageUp');
   assert.equal(paged.render()[2], lines[0]);
   paged.keys('tui.select.down', 'tui.select.confirm');
@@ -657,27 +771,32 @@ test('pi extension mypi_ask in the TUI draws its own screen: paragraphs, options
   const tinyLines = tiny.render();
   within(tinyLines, 8);
   assert.equal(tinyLines[0], '');
-  assert.deepEqual(tinyLines.slice(1, 3), lines.slice(0, 2));
-  assert.equal(tinyLines[3], `↓ ещё ${lines.length - 2} строк`);
+  assert.deepEqual(tinyLines.slice(1, 2), lines.slice(0, 1));
+  assert.equal(tinyLines[2], `↓ ещё ${lines.length - 1} строк`);
   tiny.keys('tui.select.up', 'tui.select.down', 'tui.select.down', 'unknown');
-  assert.deepEqual(tiny.render().slice(-4), ['  A (рекомендую)', '› B', '  Своё слово', tail[3]]);
+  assert.deepEqual(tiny.render().slice(-5), ['  A (рекомендую)', '› B', '  Не понимаю вопрос — поясни', '  Своё слово', tail[4]]);
   tiny.keys('tui.select.up', 'tui.select.confirm');
   assert.deepEqual((await tiny.result).details, { answer: 'A', custom: false });
   for (const rows of [5, 4, 3, 1]) {
     const cramped = open(question, rows);
     const crampedLines = cramped.render();
     assert.ok(crampedLines.length <= rows);
-    assert.equal(crampedLines[crampedLines.length - 1], tail[3]);
+    assert.equal(crampedLines[crampedLines.length - 1], tail[4]);
     for (const line of crampedLines) assert.ok(cellWidth(line) <= 40, line);
     cramped.keys('tui.select.cancel');
     await cramped.result;
   }
   const own = open('Q?', 20, 40, 'tui', [' текст ']);
-  own.keys('tui.select.down', 'tui.select.down', 'tui.select.confirm');
+  own.keys('tui.select.down', 'tui.select.down', 'tui.select.down', 'tui.select.confirm');
   const ownResult = await own.result;
   assert.deepEqual(ownResult.details, { answer: 'текст', custom: true });
   assert.deepEqual(own.inputs, [['Своё слово:', undefined, { signal: own.controller.signal }]]);
   assert.deepEqual(own.emits(), pair);
+  const explain = open('Q?');
+  explain.keys('tui.select.down', 'tui.select.down', 'tui.select.confirm');
+  assert.deepEqual((await explain.result).details, { answer: null, explain: true });
+  assert.deepEqual(explain.inputs, []);
+  assert.deepEqual(explain.emits(), pair);
   const aborted = open('Q?');
   aborted.controller.abort();
   assert.deepEqual((await aborted.result).details, { answer: null, cancelled: true });
@@ -688,7 +807,7 @@ test('pi extension mypi_ask in the TUI draws its own screen: paragraphs, options
   assert.deepEqual(preAborted.emits(), pair);
   const rpc = open('Q?', 20, 40, 'rpc', ['B']);
   assert.deepEqual((await rpc.result).details, { answer: 'B', custom: false });
-  assert.deepEqual(rpc.selects, [['Q?', ['A (рекомендую)', 'B', 'Своё слово'], { signal: rpc.controller.signal }]]);
+  assert.deepEqual(rpc.selects, [['Q?', ['A (рекомендую)', 'B', 'Не понимаю вопрос — поясни', 'Своё слово'], { signal: rpc.controller.signal }]]);
   assert.equal(rpc.seen.customs, 0);
   assert.deepEqual(rpc.emits(), pair);
 });
@@ -839,6 +958,21 @@ test('pi extension marks only interactive input', async () => {
     ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1'], { cwd: root, timeout: 5000 }]]);
   for (const source of ['extension', 'rpc']) assert.deepEqual(await input(source), { action: 'continue' });
   assert.equal(pi.calls.length, before + 2);
+});
+
+test('pi extension passes an engineer command to session prompt once', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  const input = (text: string) => (pi.handlers.get('input') as unknown as (event: { text: string; source: string }) => Promise<unknown>)({ text, source: 'interactive' });
+  pi.state.key = 'MP';
+  await pi.start('startup');
+  for (const [text, command] of [['/do MP-1', ['--command', '/do MP-1']], [' Принято ', ['--command', ' Принято ']], ['привет', []]] as const) {
+    const before = pi.calls.length;
+    await input(text);
+    assert.deepEqual(pi.calls.slice(before), [
+      ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1', '--no-deliver'], { cwd: root, timeout: 2000 }],
+      ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1', ...command], { cwd: root, timeout: 5000 }]], text);
+  }
 });
 
 const delivery = ['node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', 's1'], { cwd: root, timeout: 5000 }];

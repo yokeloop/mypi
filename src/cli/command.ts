@@ -16,12 +16,12 @@ export const usage = `mypi db init
 mypi project add <org/project> --code <CODE> --repository <git-url> [--path <checkout>]
 mypi project update <org/project> [(--expected-path <previous> | --expected-unset) --path <new-absolute-directory>] [(--expected-repository <previous> | --expected-repository-unset) --repository <git-url>]
 mypi project list [--org <org>] | resolve <absolute-path>
-mypi project flow <CODE|org/project> (the project's branch flow from home/projects/<org>/<project>/flow.json, defaults without it)
+mypi project flow <CODE|org/project> [--question-check-threshold <0..1>] (the project's branch flow from home/projects/<org>/<project>/flow.json, defaults without it; with the option writes that one field into flow.json and commits home)
 mypi project relativize [--apply] (rewrites checkout and worktree paths stored absolute under this device's mypi root as projects/<org>/<project>[--<task>]; without --apply prints the plan)
 mypi project remove <org/project> --expected-code <CODE> | org remove <org> (unreferenced registrations only; home folders stay)
 mypi bootstrap | warmup [-s global|org|CODE|CODE-N] [--max-chars n]
 mypi session register --agent claude|pi --pid <pid> (--native-id <id> [--name <name>] [--fork] | --hook) [--socket <path>]
-mypi session prompt --agent claude --hook | --agent pi --native-id <id> [--no-deliver] (marks the engineer's input: the session becomes the scope's active one and takes the waiting events of the key; after a switch to a session that already had a turn prints one pointer line, else nothing; --no-deliver only marks and prints)
+mypi session prompt --agent claude --hook | --agent pi --native-id <id> [--no-deliver] [--command <text>] (marks the engineer's input: the session becomes the scope's active one and takes the waiting events of the key; after a switch to a session that already had a turn prints one pointer line, else nothing; --no-deliver only marks and prints; an input starting with / or equal to «принято» is journaled as a command)
 mypi session unregister --pid <pid> | forget <key>
 mypi session subscribe --pid <pid> (remote mode: holds the Pi session's subscription to the server's changes and delivers its claimed events to its socket; exits at once without server.json)
 mypi sessions
@@ -33,6 +33,10 @@ mypi event emit --from <key> [--to <parent>] [--waiting] [--message text] | --wa
 mypi event list [--to <key>] [--from <key>] [--kind turn_end|waiting|milestone|message] [--delivered true|false] [--q text] [--before <id>] [--limit n] (events newest first, read-only; never marks them delivered)
 mypi turn end --pid <pid> (reads Claude's Stop hook input from stdin; prints nothing, or one block decision per turn for documents made outside home and edited maps over 1500 characters; errors exit 1, never 2)
 mypi turn check --agent pi --file <session> --key <key> [--since <entry-id>] (checks the Pi turn after that session entry; prints {} or {"reason":…} for documents made outside home and edited maps over 1500 characters; errors exit 1)
+mypi turn record --agent pi --native-id <id> --file <session> [--since <entry-id>] (journals the Pi turn after that session entry: the full last reply as a stop and the turn's home files and derive links as artifacts, in the session key's scope; prints nothing)
+mypi turn decision --hook (reads Claude's PostToolUse input for AskUserQuestion from stdin and journals one decision per answered question with the full answer; prints nothing)
+mypi ask check --hook (reads Claude's PreToolUse input for AskUserQuestion from stdin; a noise question is journaled as a question_check decision and denied with the recommended option, otherwise prints nothing)
+mypi ask check [--agent claude|pi --native-id <id>] [--file <session>] [--call <id>] --question <text> --options <JSON array> (the same check for one question; prints {"ask":true} or {"ask":false,"chosen":…,"reason":…})
 mypi inbox [org|CODE|CODE-N|global|all] (prints and marks delivered the undelivered events; default: the session's registered key, else MYPI_SCOPE, else global)
 mypi send <key> [text | --file source] (a parent's instruction to its child session: delivered live or queued until the next open)
 mypi open <key...> [--agent claude|pi] [--new | --session <native-id>] [--permission-mode mode] [--message text]
@@ -41,7 +45,7 @@ mypi token create <name> --permission read|write|device [--sender global|CODE] |
 mypi capture [text | --file source]
 mypi note <title> [text | --file source] [-s scope]
 mypi error <org/project> <text>
-mypi journal add <text> [-s scope] | read [-s scope | --all] [--from UTC --to UTC --type type --limit n] | import
+mypi journal add <text> [-s scope] | add --kind decision|command|stop|artifact|milestone --data <json> [-s scope] | read [-s scope | --all] [--from UTC --to UTC --type type --limit n] | import
 mypi task create [source | --file source] --title title --status code --slug slug --project org/project [--parent <key>] [--adopt-source]
 mypi task list [--project org/project --status code] | show <key>
 mypi task status <key> <code> --reason text | title <key> <title> --reason text | parent <key> <parent-key|none> --reason text
@@ -57,7 +61,7 @@ Local backup still requires clean, published context files. Publication uses exi
 Results and errors are JSON; warmup prints Markdown (scope: -s, else the session's registered key, else MYPI_SCOPE, else global; --max-chars n caps it at n characters instead of 64 KiB).
 open keys: an organization slug (tb-ff), a project code (MP), CODE-N, org/project or org/project#N; it needs a running Herdr server.
 Set XDG_STATE_HOME to isolated state for development.
-With $XDG_CONFIG_HOME/mypi/server.json (remote mode) project, org remove, status, task, journal add|read, event list|emit, note, capture, error, context, session register|unregister|prompt|forget, sessions, open, warmup, turn end, turn check, inbox, send and archive run against that mypi serve with this device's home and session registry; other commands are refused (docs/M1-CLI.md).
+With $XDG_CONFIG_HOME/mypi/server.json (remote mode) project, org remove, status, task, journal add|read, event list|emit, note, capture, error, context, session register|unregister|prompt|forget, sessions, open, warmup, turn end, turn check, turn decision, turn record, ask check, inbox, send and archive run against that mypi serve with this device's home and session registry; other commands are refused (docs/M1-CLI.md).
 `;
 
 export function parseCommand(args: string[]): Command {

@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { validSlug } from '../modules/projects/public.js';
 import type { Card } from '../modules/tasks/public.js';
-import type { TurnAction } from '../shared/turn-actions.js';
+import type { Published, TurnAction } from '../shared/turn-actions.js';
 import type { SessionRunner } from './session-operations.js';
 
 export const MAP_LIMIT = 1500;
@@ -44,7 +44,7 @@ function under(path: string, dir: string): boolean {
   return path === d || path.startsWith(d + sep);
 }
 
-export function turnFindings(actions: TurnAction[], context: TurnContext): TurnFindings | null {
+function turnWrites(actions: TurnAction[], context: TurnContext) {
   const homes = [resolve(context.home)];
   try { homes.push(realpathSync(context.home)); } catch { }
   const homeOf = (path: string) => homes.find(h => under(path, h));
@@ -106,10 +106,24 @@ export function turnFindings(actions: TurnAction[], context: TurnContext): TurnF
       for (const path of action.paths) touched.push(resolve(context.home, path));
     }
   }
-  const contentOf = (path: string) => written.get(path) ?? context.read(path);
   const unique = [...new Set(touched)];
   const inHome = unique.filter(path => homeOf(path) !== undefined);
-  const saved = inHome.filter(path => basename(path) !== 'INDEX.md');
+  return { homeOf, isDocument, written, uploaded, publications, unique, inHome, saved: inHome.filter(path => basename(path) !== 'INDEX.md') };
+}
+
+export function turnArtifacts(actions: TurnAction[], context: TurnContext, published: Published[],
+  committed: (path: string) => string | undefined): Record<string, unknown>[] {
+  const { homeOf, saved } = turnWrites(actions, context);
+  const paths = [...new Set(saved.map(path => relative(homeOf(path)!, path)))];
+  return [...paths.map(path => {
+    const commit = committed(path);
+    return { path, ...(commit === undefined ? {} : { commit }) };
+  }), ...published.map(p => ({ url: p.url, ...(p.title === undefined ? {} : { title: p.title }) }))];
+}
+
+export function turnFindings(actions: TurnAction[], context: TurnContext): TurnFindings | null {
+  const { homeOf, isDocument, written, uploaded, publications, unique, inHome, saved } = turnWrites(actions, context);
+  const contentOf = (path: string) => written.get(path) ?? context.read(path);
   const savedNames = new Set(saved.map(path => basename(path)));
   const savedContents = new Set(saved.map(path => contentOf(path)?.trim()).filter(text => text !== undefined && text !== ''));
 

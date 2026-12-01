@@ -1,4 +1,6 @@
 import { InputError } from '../shared/errors.js';
+import { EXPLAIN_OPTION } from '../shared/turn-actions.js';
+import type { TurnDecision } from '../shared/turn-actions.js';
 
 export type SessionHint = { agent: 'claude' | 'pi'; nativeId: string; pid: number; runtime?: string };
 
@@ -40,11 +42,18 @@ function mypiFrame(text: string): boolean {
   return newline !== -1 && text.slice(0, newline) === 'Another Claude session sent a message:' && text.slice(newline + 1).trimStart().startsWith('[mypi: ');
 }
 
-export function promptInput(text: string): { nativeId: string; counted: boolean } {
+export function commandText(prompt: string): string | undefined {
+  const text = prompt.trim();
+  return text.startsWith('/') || text.toLowerCase() === 'принято' ? text : undefined;
+}
+
+export function promptInput(text: string): { nativeId: string; counted: boolean; command?: string } {
   const value = hookObject(text, ['UserPromptSubmit']);
   const source = value['source'];
   if (typeof value['prompt'] !== 'string' || (source !== undefined && typeof source !== 'string')) throw new InputError('Invalid UserPromptSubmit hook input');
-  return { nativeId: value['session_id'] as string, counted: (source === undefined || source === 'user') && !mypiFrame(value['prompt']) };
+  const counted = (source === undefined || source === 'user') && !mypiFrame(value['prompt']);
+  const command = counted ? commandText(value['prompt']) : undefined;
+  return { nativeId: value['session_id'] as string, counted, ...(command === undefined ? {} : { command }) };
 }
 
 export function stopInput(text: string): { nativeId: string; active: boolean; message: string; transcript?: string; cwd?: string; scratchpad?: string } {
@@ -56,6 +65,39 @@ export function stopInput(text: string): { nativeId: string; active: boolean; me
   const cwd = value['cwd'] as string | undefined, scratchpad = value['scratchpad_dir'] as string | undefined;
   return { nativeId: value['session_id'] as string, active: value['stop_hook_active'], message: (value['last_assistant_message'] as string | undefined) ?? '',
     ...transcript(value), ...(cwd ? { cwd } : {}), ...(scratchpad ? { scratchpad } : {}) };
+}
+
+export function decisionInput(text: string): { nativeId: string; decisions: TurnDecision[] } {
+  const value = hookObject(text, ['PostToolUse']);
+  const nativeId = value['session_id'] as string;
+  const input = value['tool_input'], response = value['tool_response'], id = value['tool_use_id'];
+  const questions = typeof input === 'object' && input !== null ? (input as { questions?: unknown }).questions : undefined;
+  const answers = typeof response === 'object' && response !== null ? (response as { answers?: unknown }).answers : undefined;
+  if (value['tool_name'] !== 'AskUserQuestion' || typeof id !== 'string' || !Array.isArray(questions)
+    || typeof answers !== 'object' || answers === null || Array.isArray(answers)) return { nativeId, decisions: [] };
+  const decisions: TurnDecision[] = [];
+  questions.forEach((q: unknown, index: number) => {
+    if (typeof q !== 'object' || q === null) return;
+    const { question, options } = q as { question?: unknown; options?: unknown };
+    const chosen = typeof question === 'string' ? (answers as Record<string, unknown>)[question] : undefined;
+    if (typeof question !== 'string' || typeof chosen !== 'string' || chosen === EXPLAIN_OPTION) return;
+    const labels = Array.isArray(options) ? options.flatMap(o => typeof o === 'object' && o !== null && typeof o.label === 'string' ? [o.label as string] : []) : [];
+    decisions.push({ call: id + '#' + index, question, options: labels, chosen });
+  });
+  return { nativeId, decisions };
+}
+
+export function questionInput(text: string): { nativeId: string; transcript?: string; call: string; questions: { question: string; options: string[] }[] } {
+  const value = hookObject(text, ['PreToolUse']);
+  const input = value['tool_input'], id = value['tool_use_id'];
+  const questions = typeof input === 'object' && input !== null ? (input as { questions?: unknown }).questions : undefined;
+  if (value['tool_name'] !== 'AskUserQuestion' || typeof id !== 'string' || id === '' || !Array.isArray(questions)
+    || questions.some(q => typeof q !== 'object' || q === null || typeof q.question !== 'string')) throw new InputError('Invalid PreToolUse hook input');
+  return { nativeId: value['session_id'] as string, ...transcript(value), call: id, questions: questions.map((q: { question: string; options?: unknown }) => ({
+    question: q.question,
+    options: (Array.isArray(q.options) ? q.options : []).flatMap(o => typeof o === 'object' && o !== null && typeof o.label === 'string' ? [o.label as string] : [])
+      .filter(label => label !== EXPLAIN_OPTION).map(label => label.replace(/\s*\(рекомендую\)\s*$/, '')),
+  })) };
 }
 
 export function captureInput(text: string): { nativeId: string; transcript?: string } {

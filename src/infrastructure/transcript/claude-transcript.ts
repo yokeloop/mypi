@@ -40,7 +40,8 @@ function lines(data: Buffer): Record<string, unknown>[] {
   return records;
 }
 
-export function claudeTurnTail(path: string): { prompt: { origin: string; text: string } | undefined; records: Record<string, unknown>[] } | undefined {
+export function claudeTurnTail(path: string): { prompt: { origin: string; text: string } | undefined; records: Record<string, unknown>[];
+  turn: Record<string, unknown>[] } | undefined {
   let fd: number;
   try { fd = openSync(path, 'r'); } catch { return undefined; }
   try {
@@ -58,7 +59,10 @@ export function claudeTurnTail(path: string): { prompt: { origin: string; text: 
         if (start < 0) break;
         const line = data.subarray(start + 1, end);
         const found = turnPrompt(line);
-        if (found !== undefined) return { prompt: found, records: records ?? lines(Buffer.concat([data.subarray(end), after])) };
+        if (found !== undefined) {
+          const turn = lines(Buffer.concat([data.subarray(end), after]));
+          return { prompt: found, records: records ?? turn, turn };
+        }
         if (records === undefined && stopSummary(line)) records = lines(Buffer.concat([data.subarray(end), after]));
         end = start;
       }
@@ -66,7 +70,8 @@ export function claudeTurnTail(path: string): { prompt: { origin: string; text: 
       tail = data.subarray(0, end);
     }
     const found = turnPrompt(tail);
-    return { prompt: found, records: records ?? lines(found === undefined && !stopSummary(tail) ? Buffer.concat([tail, after]) : after) };
+    const rest = records ?? lines(found === undefined && !stopSummary(tail) ? Buffer.concat([tail, after]) : after);
+    return { prompt: found, records: rest, turn: found === undefined ? rest : lines(after) };
   } catch {
     return undefined;
   } finally {

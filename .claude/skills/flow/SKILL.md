@@ -1,12 +1,13 @@
 ---
 name: flow
-description: Run one or more tasks of one registered project through plan → do → review → checks, one task at a time, in an order the lead announces before the start; every decision goes to the engineer through AskUserQuestion and the run waits for the answer; each task merges into one flow branch, one PR flow/<name> → the project's PR target at the end for the engineer's manual check. Triggered by "/flow <name> <KEY> [<KEY>…]".
+description: Run one or more tasks of one registered project through plan → do → review → checks, one task at a time, in an order the lead announces before the start; only decisions of the engineer's class go to the engineer through AskUserQuestion and the run waits for the answer, the rest the lead decides and lists as «принято без вас»; each task merges into one flow branch, one PR flow/<name> → the project's PR target at the end for the engineer's manual check. Triggered by "/flow <name> <KEY> [<KEY>…]".
 ---
 
-# /flow — tasks of one project into one branch, decisions to the engineer
+# /flow — tasks of one project into one branch, the engineer's decisions to the engineer
 
 Read `docs/PIPELINE.md` in the engine root first; its section «Where /flow waits
-for the engineer» lists every stop of this skill. Work inline in this chat:
+for the engineer» lists every stop of this skill, which decisions are the engineer's
+and what the lead does after a compaction. Work inline in this chat:
 questions reach the engineer only from here, subagents and teammates cannot ask.
 The typed command approves the plans of its keys: plans are still written and
 published on derive (the record matters), and the engineer's answers to their
@@ -108,9 +109,11 @@ key is recorded in the flow score.
 1. Skip if already `review` with `pr.md` naming this flow, or if the key is the
    epic («Subtasks»).
 2. **Plan.** The `/plan <KEY>` procedure (Skill `plan`), unless the task folder
-   already has `plan.md` and `derive.json` with no open threads. Its forks go to the
-   engineer one at a time through `AskUserQuestion`, the recommendation first; no
-   answer — no next step. The engineer's answers go into the plan verbatim as
+   already has `plan.md` and `derive.json` with no open threads. Its forks of the
+   engineer's class («Where /flow waits for the engineer», read against
+   `home/vision.md`) go to the engineer one at a time through `AskUserQuestion`, the
+   recommendation first; no answer — no next step; the lead decides the others as
+   step 4 of the `plan` skill says. The engineer's answers go into the plan verbatim as
    decisions. An edit of the lead to a plan beyond the plan-writer's output is a
    question to the engineer or an explicit line in the final report. The plan of
    the next key may be written while the current key executes.
@@ -134,7 +137,8 @@ key is recorded in the flow score.
    scope goes to the key's teammate: fix in the task worktree, one more review
    round, the checks, a new `--no-ff` merge into the flow worktree, the failed
    items again. A failure that needs a decision is a question. A stand that would
-   exceed its model-turn or time budget is a question too.
+   exceed its model-turn or time budget is a question too, with the cost of each
+   option by «Where /flow waits for the engineer».
 6. **Record.** Tick the key in the flow score with its merge SHA, the review
    verdict and the acceptance result; `$BIN/mp-home-commit <CODE> "flow <name>:
    <KEY> merged"`. The run writes no `progress` of its own: the flow score is its
@@ -142,16 +146,17 @@ key is recorded in the flow score.
    (`SendMessage` «shut down»; `TaskStop` if it does not answer).
 
 Re-typing the same command resumes: it expands the subtasks again, and keys
-already in `review` for this flow are skipped.
+already in `review` for this flow are skipped. After a compaction — «Where /flow
+waits for the engineer».
 
 ## Questions
 
 Every stop listed in «Where /flow waits for the engineer» of `docs/PIPELINE.md` is
-one `AskUserQuestion`: header ≤ 12 characters, 2–4 options, the recommended one
-first and labelled `(рекомендую)`, one line of reasoning per option, the literal
-output or finding in the question text. The run waits for the answer; no retry,
+one `AskUserQuestion` in the form that section gives (its last option «Не понимаю
+вопрос — поясни» included), the literal output or finding in the question text. The run waits for the answer; no retry,
 no bypass, no weakened check in its place. The answer is recorded in the key's
-`progress.md` and named in the final report. `blocked` is set only when the
+`progress.md` and named in the final report. The decisions the lead takes instead of
+asking are recorded as «Where /flow waits for the engineer» says. `blocked` is set only when the
 engineer answers so; the run then stops, later keys stay untouched.
 
 ## Finish
@@ -191,7 +196,7 @@ engineer answers so; the run then stops, later keys stay untouched.
    `$BIN/mp-home-commit <CODE> "flow <name>: PR"`.
 6. Report: the PR URL, the keys in order with their review verdicts and acceptance,
    the epic acceptance result (when a typed key is the epic), open advice, the
-   engineer's answers, the lead's edits of plans, and «ждёт вашей ручной проверки;
+   engineer's answers, the decisions «принято без вас», the lead's edits of plans, and «ждёт вашей ручной проверки;
    /mp-ship flow/<name> мержит».
 
 ## Never
