@@ -50,7 +50,7 @@ export const operationInputs = {
   session_save: z.strictObject({ agent, nativeId: text, device: text, candidateKey: text.nullable(), fork: z.boolean(), envScope: text.optional(),
     otherLive: z.array(keyed), own: z.array(keyed) }),
   session_forget_rows: z.strictObject({ key: text }),
-  session_activate: z.strictObject({ agent, nativeId: text, claim: z.boolean(), command: z.string().optional() }),
+  session_activate: z.strictObject({ agent, nativeId: text, claim: z.boolean(), command: text.optional() }),
   journal_turn: z.strictObject({ agent, nativeId: text, entries: z.array(z.strictObject({ kind: z.enum(['decision', 'stop', 'artifact']),
     data: z.record(z.string(), z.unknown()) })).max(200) }),
   events_claim: z.strictObject({ key: text, live: z.array(identity), messagesOnly: z.boolean().optional() }),

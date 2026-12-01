@@ -527,7 +527,7 @@ test('a passing Stop writes the full stop text, the turn\'s artifacts and the en
   await turnEnd(runner, { ...stop, transcript: passing }, home, {}, '/proc', undefined, undefined, undefined, committed);
   const writes = calls.filter(([name]) => name === 'journal_turn');
   assert.deepEqual(writes, [['journal_turn', { agent: 'claude', nativeId: 'c1', entries: [
-    { kind: 'stop', data: { text: message, agent: 'claude', session: 'c1' } },
+    { kind: 'stop', data: { text: message, agent: 'claude', session: 'c1' } }] }], ['journal_turn', { agent: 'claude', nativeId: 'c1', entries: [
     { kind: 'artifact', data: { path: 'projects/one/project/tasks/MP-12-scoped-warmup/plan.md', commit } },
     { kind: 'artifact', data: { url: 'https://derive.test/a/1', title: 'Plan' } },
     { kind: 'decision', data: { by: 'engineer', question: 'Which?', options: ['A', 'B'], chosen: 'B, and my whole reasoning\nover two lines', session: 'c1', call: 'q1#0' } },
@@ -540,4 +540,26 @@ test('a passing Stop writes the full stop text, the turn\'s artifacts and the en
       ['stop', 'artifact', 'artifact', 'decision', 'decision', 'decision']);
     assert.equal((journal.prepare("SELECT data_json FROM knowledge_journal WHERE event_type = 'stop'").pluck().get() as string).length > 40000, true);
   } finally { journal.close(); }
+});
+
+test('a passing Stop still journals its stop when an artifact is rejected, and exits with the error after the event', async t => {
+  const { dir, filename, rows } = fixture(t);
+  const db = openDatabase(filename);
+  try {
+    db.prepare(`INSERT INTO sessions(key, scope_type, project_id, task_id, agent, native_id, device, created_at) VALUES ('MP-12', 'task',
+      (SELECT id FROM projects WHERE code = 'MP'), (SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id WHERE p.code = 'MP' AND t.number = 12),
+      'claude', 'c1', 'host', ?)`).run(at);
+  } finally { db.close(); }
+  const home = join(dir, 'home'), transcript = join(dir, 'colon.jsonl');
+  writeFileSync(transcript, [{ type: 'user', turnOrigin: 'human', cwd: '/work', message: { role: 'user', content: 'сделай' } },
+    { type: 'assistant', cwd: '/work', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'w1', name: 'Write',
+      input: { file_path: home + '/projects/one/project/a:b.md', content: '# A\n' } }] } }].map(x => JSON.stringify(x) + '\n').join(''));
+  const stop = { name: 'turn_end' as const, nativeId: 'c1', active: false, message: 'Готово.', pid: 2 ** 22 + 7, runtime: join(dir, 'run'), transcript };
+  await assert.rejects(turnEnd(localSessionRunner(filename), stop, home), /Journal entries not written: artifact: Invalid artifact path/);
+  const journal = openDatabase(filename, true);
+  try {
+    assert.deepEqual(journal.prepare("SELECT event_type, text FROM knowledge_journal WHERE scope_key = 'MP-12' ORDER BY id").raw().all(),
+      [['stop', 'stop (claude c1):\nГотово.']]);
+  } finally { journal.close(); }
+  assert.equal(rows().length, 0);
 });

@@ -1,6 +1,6 @@
 import { hostname } from 'node:os';
 import { createApp } from './create-app.js';
-import { appendFact, appendRecord, keyScope, sendParentMessage } from './journal-facts.js';
+import { appendFact, appendRecord, keyScope, recordEntry, sendParentMessage } from './journal-facts.js';
 import { trustedCheckoutPaths } from '../infrastructure/filesystem/paths.js';
 import type { EventRow } from '../modules/events/public.js';
 import type { Entry } from '../modules/knowledge/public.js';
@@ -24,7 +24,7 @@ export type SessionOperations = {
   session_activate: { input: Identity & { claim: boolean; command?: string };
     output: { key: string | null; id: number | null; switched: { key: string; agent: Agent; device: string; entries: number; since: string; worktree: string | null } | null; events: EventRow[] } };
   journal_turn: { input: Identity & { entries: { kind: 'decision' | 'stop' | 'artifact'; data: Record<string, unknown> }[] };
-    output: { key: string | null; saved: string[] } };
+    output: { key: string | null; saved: string[]; rejected: { index: number; error: string }[] } };
   events_claim: { input: { key: string; live: Identity[]; messagesOnly?: boolean };
     output: { sessionId: number | null; agent: Agent | null; nativeId: string | null; events: EventRow[] } };
   events_settle: { input: { sessionId: number; acked: number[]; released: number[] }; output: { status: 'ok' } };
@@ -104,19 +104,27 @@ export const sessionOperations = {
         switched = { key, agent: prompted.previous.agent, device: prompted.previous.device, entries, since: prompted.since, worktree };
       } catch { switched = null; }
     }
-    if (i.command !== undefined) appendRecord(app, keyJournalScope(key), 'command', { text: i.command, agent: i.agent, session: i.nativeId });
+    if (i.command !== undefined) {
+      try { appendRecord(app, keyJournalScope(key), 'command', { text: i.command, agent: i.agent, session: i.nativeId }); } catch (e) { if (!(e instanceof InputError)) throw e; }
+    }
     const events = i.claim ? app.events.claim(key, prompted.id, { takeOver: true }) : [];
     return { key, id: prompted.id, switched, events };
   })),
   journal_turn: (t, i) => db(t, false, app => {
     const key = app.sessions(undefined).nativeKey({ agent: i.agent, nativeId: i.nativeId });
-    if (key === null) return { key: null, saved: [] };
-    const saved = app.serialize(() => i.entries.flatMap(({ kind, data }) => {
+    if (key === null) return { key: null, saved: [], rejected: [] };
+    const rejected: { index: number; error: string }[] = [];
+    const saved = app.serialize(() => i.entries.flatMap(({ kind, data }, index) => {
       const session = data['session'], call = data['call'];
       if (kind === 'decision' && typeof session === 'string' && typeof call === 'string' && app.journalStore.decisionRecorded(session, call)) return [];
-      return [appendRecord(app, keyJournalScope(key), kind, data)];
+      let entry;
+      try { entry = recordEntry(app, keyJournalScope(key), kind, data); } catch (e) {
+        rejected.push({ index, error: e instanceof Error ? e.message : String(e) });
+        return [];
+      }
+      return [app.journalStore.append(entry)];
     }));
-    return { key, saved };
+    return { key, saved, rejected };
   }),
   events_claim: (t, i) => db(t, false, app => app.serialize(() => {
     const row = app.sessions(undefined).activeRow(i.key);

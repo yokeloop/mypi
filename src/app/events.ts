@@ -38,6 +38,23 @@ export async function emitEvent(runner: SessionRunner, c: Of<'event_emit'>, tran
 }
 
 type Committed = (path: string) => string | undefined;
+type TurnEntry = { kind: 'decision' | 'stop' | 'artifact'; data: Record<string, unknown> };
+const TURN_BATCH = 200;
+
+async function journalTurn(runner: SessionRunner, agent: 'claude' | 'pi', nativeId: string, entries: TurnEntry[]): Promise<void> {
+  const stops = entries.filter(e => e.kind === 'stop'), rest = entries.filter(e => e.kind !== 'stop');
+  const batches = [...stops.map(e => [e]), ...Array.from({ length: Math.ceil(rest.length / TURN_BATCH) }, (_, i) => rest.slice(i * TURN_BATCH, (i + 1) * TURN_BATCH))];
+  const errors: string[] = [];
+  for (const batch of batches) {
+    try {
+      const { rejected } = await runner.run('journal_turn', { agent, nativeId, entries: batch });
+      for (const r of rejected) errors.push(batch[r.index]!.kind + ': ' + r.error);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (errors.length > 0) throw new Error('Journal entries not written: ' + errors.join('; '));
+}
 
 function quiet(committed: Committed): Committed {
   return path => { try { return committed(path); } catch { return undefined; } };
@@ -83,7 +100,7 @@ export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: st
       for (const d of journal.decisions) entries.push({ kind: 'decision', data: { by: 'engineer', question: d.question, options: d.options,
         chosen: d.chosen, session: c.nativeId, call: d.call } });
     }
-    if (entries.length > 0) await runner.run('journal_turn', { agent: 'claude', nativeId: c.nativeId, entries });
+    await journalTurn(runner, 'claude', c.nativeId, entries);
   } catch (error) {
     failure ??= error;
   }
@@ -92,8 +109,8 @@ export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: st
 }
 
 export async function turnDecision(runner: SessionRunner, c: Of<'turn_decision'>): Promise<string> {
-  if (c.decisions.length > 0) await runner.run('journal_turn', { agent: c.agent, nativeId: c.nativeId, entries: c.decisions.map(d => ({ kind: 'decision',
-    data: { by: 'engineer', question: d.question, options: d.options, chosen: d.chosen, session: c.nativeId, call: d.call } })) });
+  await journalTurn(runner, c.agent, c.nativeId, c.decisions.map(d => ({ kind: 'decision',
+    data: { by: 'engineer', question: d.question, options: d.options, chosen: d.chosen, session: c.nativeId, call: d.call } })));
   return '';
 }
 
@@ -104,7 +121,7 @@ export async function turnRecord(runner: SessionRunner, c: Of<'turn_record'>, ho
   const entries: { kind: 'stop' | 'artifact'; data: Record<string, unknown> }[] = [];
   if (journal.stop.trim()) entries.push({ kind: 'stop', data: { text: journal.stop, agent: 'pi', session: c.nativeId } });
   for (const data of turnArtifacts(journal.actions, diskTurnContext(home, ['/tmp', tmpdir()]), journal.published, quiet(committed))) entries.push({ kind: 'artifact', data });
-  if (entries.length > 0) await runner.run('journal_turn', { agent: 'pi', nativeId: c.nativeId, entries });
+  await journalTurn(runner, 'pi', c.nativeId, entries);
   return '';
 }
 

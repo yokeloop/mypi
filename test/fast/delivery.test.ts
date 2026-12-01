@@ -645,15 +645,24 @@ test('journal_turn writes in the session key scope, skips a session without a ke
   ] });
   assert.equal(first.key, 'MP-12');
   assert.equal(first.saved.length, 3);
-  assert.deepEqual(await runner.run('journal_turn', { agent: 'pi', nativeId: 'p101', entries: [{ kind: 'decision', data: decision }] }), { key: 'MP-12', saved: [] });
+  assert.deepEqual(await runner.run('journal_turn', { agent: 'pi', nativeId: 'p101', entries: [{ kind: 'decision', data: decision }] }), { key: 'MP-12', saved: [], rejected: [] });
   assert.deepEqual(await runner.run('journal_turn', { agent: 'pi', nativeId: 'nobody', entries: [{ kind: 'stop', data: { text: 'x', agent: 'pi', session: 'nobody' } }] }),
-    { key: null, saved: [] });
+    { key: null, saved: [], rejected: [] });
+  const partial = await runner.run('journal_turn', { agent: 'pi', nativeId: 'p101', entries: [
+    { kind: 'artifact', data: { path: 'projects/a:b.md' } },
+    { kind: 'stop', data: { text: 'Still here.', agent: 'pi', session: 'p101' } },
+    { kind: 'artifact', data: { url: 'https://derive.test/a/2', title: ' ' } },
+  ] });
+  assert.equal(partial.saved.length, 1);
+  assert.deepEqual(partial.rejected, [{ index: 0, error: 'Invalid artifact path' }, { index: 2, error: 'Invalid journal data' }]);
   await runner.run('session_activate', { agent: 'pi', nativeId: 'p101', claim: false, command: '/plan MP-1' });
+  assert.equal((await runner.run('session_activate', { agent: 'pi', nativeId: 'p101', claim: false, command: ' ' })).key, 'MP-12');
   await runner.run('session_activate', { agent: 'pi', nativeId: 'nobody', claim: false, command: '/plan MP-1' });
   assert.deepEqual(journal(), [
     ['task', 'MP-12', 'stop', 'stop (pi p101):\nDone.\nAll of it.'],
     ['task', 'MP-12', 'artifact', 'artifact: https://derive.test/a/1 "Plan"'],
     ['task', 'MP-12', 'decision', 'decision (engineer): Which?\noptions: A | B\nchosen: B in full'],
+    ['task', 'MP-12', 'stop', 'stop (pi p101):\nStill here.'],
     ['task', 'MP-12', 'command', 'command (pi p101): /plan MP-1'],
   ]);
 });
