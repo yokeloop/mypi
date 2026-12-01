@@ -12,6 +12,8 @@ import type { Page } from '../../shared/page.js';
 export { createNotes } from './notes.js';
 export type { ArtifactRef, Entry, EventType, RecordKind } from './model.js';
 export { EVENT_TYPES, RECORD_KINDS } from './model.js';
+export { recordData, recordText } from './records.js';
+export { redact, redactData } from './redact.js';
 export { artifactRefPath } from './model.js';
 export { sqliteJournalStore } from './adapters/sqlite-journal.js';
 export type { FileFingerprint, JournalImport } from './adapters/sqlite-journal.js';

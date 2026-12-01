@@ -1,13 +1,14 @@
 import type { Scope } from '../../shared/scope.js';
 import { scopeValue } from '../../shared/scope.js';
 import { InputError } from '../../shared/errors.js';
-import { recordData } from './records.js';
+import { artifactPath, recordData, RECORD_KINDS } from './records.js';
+import type { RecordKind } from './records.js';
+export { artifactPath, RECORD_KINDS } from './records.js';
+export type { RecordKind } from './records.js';
 
 export const EVENT_TYPES = ['note', 'task_created', 'status_changed', 'title_changed', 'worktree_created', 'session_opened', 'message_sent', 'clone_prepared',
   'decision', 'command', 'stop', 'artifact', 'milestone'] as const;
 export type EventType = typeof EVENT_TYPES[number];
-export const RECORD_KINDS = ['decision', 'command', 'stop', 'artifact', 'milestone'] as const;
-export type RecordKind = typeof RECORD_KINDS[number];
 const EVENT_SCOPES: Record<EventType, readonly Scope['type'][]> = {
   note: ['global', 'org', 'project', 'task'],
   task_created: ['task'],
@@ -30,11 +31,6 @@ export function utc(value: string): number {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value) || !Number.isFinite(time)
     || new Date(time).toISOString().replace('.000Z', 'Z') !== value.replace('.000Z', 'Z')) throw new InputError('Invalid UTC time');
   return time;
-}
-export function artifactPath(path: string): void {
-  if (!path || /[\\\x00-\x1f:]/.test(path) || path.split('/').some(x => !x || x === '..' || x === '.' || x === '.git')) {
-    throw new InputError('Invalid artifact path');
-  }
 }
 export function artifactRefPath(ref: ArtifactRef): string {
   return typeof ref === 'string' ? ref : ref.path;

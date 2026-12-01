@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createJournal } from '../../src/modules/knowledge/public.js';
+import { createJournal, recordData, recordText } from '../../src/modules/knowledge/public.js';
+import type { Entry } from '../../src/modules/knowledge/public.js';
 import { sameScope } from '../../src/shared/scope.js';
-import { entryValue } from '../../src/modules/knowledge/model.js';
-import { recordData, recordText } from '../../src/modules/knowledge/records.js';
 
 const RECORDS = {
   decision: { by: 'engineer', question: 'Which?', options: ['A', 'B'], chosen: 'B, because it is whole', reason: 'cheaper' },
@@ -44,7 +43,7 @@ test('journal accepts each event type only in the scopes of its fact', () => {
   for (const [scope, type] of accepted) assert.equal(journal.record(scope, 't', type).event_type, type);
   for (const scope of [global, org, project, task]) {
     for (const [type, data] of Object.entries(RECORDS)) {
-      assert.equal(entryValue({ at: '2026-10-02T00:00:00Z', scope, event_type: type, text: 't', data }).event_type, type);
+      assert.doesNotThrow(() => journal.append({ at: '2026-10-02T00:00:00Z', scope, event_type: type, text: 't', data } as Entry), type);
     }
   }
   const rejected = [
@@ -82,9 +81,10 @@ test('record data is checked per kind and renders the entry text', () => {
     ['milestone', { link: 'x' }],
   ] as const;
   for (const [kind, data] of bad) assert.throws(() => recordData(kind, data), /Invalid journal data|Invalid artifact path/);
-  const at = '2026-10-02T00:00:00Z', scope = { type: 'global' };
-  assert.throws(() => entryValue({ at, scope, event_type: 'note', text: 't', data: RECORDS.milestone }), /Invalid journal data/);
-  assert.throws(() => entryValue({ at, scope, event_type: 'stop', text: 't' }), /Invalid journal data/);
+  const journal = createJournal({ append: () => '', entries: () => [] }, () => {}, () => ({ resolve: () => {}, contains: sameScope }), () => '2026-10-02T00:00:00Z');
+  const at = '2026-10-02T00:00:00Z', scope = { type: 'global' } as const;
+  assert.throws(() => journal.append({ at, scope, event_type: 'note', text: 't', data: RECORDS.milestone }), /Invalid journal data/);
+  assert.throws(() => journal.append({ at, scope, event_type: 'stop', text: 't' }), /Invalid journal data/);
 });
 
 test('a limited read by kind returns the newest entries of that kind in time order', () => {

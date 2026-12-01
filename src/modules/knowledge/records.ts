@@ -1,9 +1,16 @@
 import { InputError } from '../../shared/errors.js';
-import { artifactPath } from './model.js';
-import type { RecordKind } from './model.js';
+
+export const RECORD_KINDS = ['decision', 'command', 'stop', 'artifact', 'milestone'] as const;
+export type RecordKind = typeof RECORD_KINDS[number];
 
 const BY = ['engineer', 'lead', 'question_check', 'plan_gate'] as const;
 const AGENTS = ['claude', 'pi'] as const;
+
+export function artifactPath(path: string): void {
+  if (!path || /[\\\x00-\x1f:]/.test(path) || path.split('/').some(x => !x || x === '..' || x === '.' || x === '.git')) {
+    throw new InputError('Invalid artifact path');
+  }
+}
 
 function invalid(): never {
   throw new InputError('Invalid journal data');

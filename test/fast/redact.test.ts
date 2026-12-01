@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redact, redactData } from '../../src/modules/knowledge/redact.js';
+import { redact, redactData } from '../../src/modules/knowledge/public.js';
 
 test('redact replaces each secret shape and leaves the surrounding text', () => {
   const samples = [
