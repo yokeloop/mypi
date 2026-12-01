@@ -152,9 +152,8 @@ waits for the engineer».
 ## Questions
 
 Every stop listed in «Where /flow waits for the engineer» of `docs/PIPELINE.md` is
-one `AskUserQuestion`: header ≤ 12 characters, 2–4 options, the recommended one
-first and labelled `(рекомендую)`, one line of reasoning per option, the literal
-output or finding in the question text. The run waits for the answer; no retry,
+one `AskUserQuestion` in the form that section gives (its last option «Не понимаю
+вопрос — поясни» included), the literal output or finding in the question text. The run waits for the answer; no retry,
 no bypass, no weakened check in its place. The answer is recorded in the key's
 `progress.md` and named in the final report. The decisions the lead takes instead of
 asking are recorded as «Where /flow waits for the engineer» says. `blocked` is set only when the
