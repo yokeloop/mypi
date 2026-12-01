@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createJournal } from '../../src/modules/knowledge/public.js';
 import { sameScope } from '../../src/shared/scope.js';
+import { entryValue } from '../../src/modules/knowledge/model.js';
+import { recordData, recordText } from '../../src/modules/knowledge/records.js';
+
+const RECORDS = {
+  decision: { by: 'engineer', question: 'Which?', options: ['A', 'B'], chosen: 'B, because it is whole', reason: 'cheaper' },
+  command: { text: '/plan MP-1', agent: 'claude', session: 's1' },
+  stop: { text: 'Done.\nAll of it.', agent: 'pi', session: 's2' },
+  artifact: { path: 'projects/one/a.md', commit: 'a'.repeat(40), title: 'Plan' },
+  milestone: { what: 'PR opened', link: 'https://example.test/pr/1' },
+} as const;
 
 test('journal validates envelope and applies overall ordering/limit even for unordered input', () => {
   const rows = [3, 1, 2].map(day => ({ at: '2026-10-0' + day + 'T00:00:00Z', scope: { type: 'global' }, event_type: 'note', text: String(day) }));
@@ -30,6 +40,11 @@ test('journal accepts each event type only in the scopes of its fact', () => {
     [task, 'message_sent'], [project, 'message_sent'], [org, 'message_sent'],
   ] as const;
   for (const [scope, type] of accepted) assert.equal(journal.record(scope, 't', type).event_type, type);
+  for (const scope of [global, org, project, task]) {
+    for (const [type, data] of Object.entries(RECORDS)) {
+      assert.equal(entryValue({ at: '2026-10-02T00:00:00Z', scope, event_type: type, text: 't', data }).event_type, type);
+    }
+  }
   const rejected = [
     [project, 'task_created'], [project, 'title_changed'], [project, 'worktree_created'], [task, 'clone_prepared'], [org, 'clone_prepared'],
     [global, 'session_opened'], [global, 'message_sent'], [global, 'clone_prepared'], [task, 'bogus' as never],
@@ -37,4 +52,35 @@ test('journal accepts each event type only in the scopes of its fact', () => {
   for (const [scope, type] of rejected) assert.throws(() => journal.record(scope, 't', type), /Invalid event type\/scope/);
   assert.throws(() => journal.read('all', { type: 'bogus' as never }), /Invalid history filters/);
   assert.doesNotThrow(() => journal.read('all', { type: 'worktree_created' }));
+});
+
+test('record data is checked per kind and renders the entry text', () => {
+  const expected = {
+    decision: 'decision (engineer): Which?\noptions: A | B\nchosen: B, because it is whole\nreason: cheaper',
+    command: 'command (claude s1): /plan MP-1',
+    stop: 'stop (pi s2):\nDone.\nAll of it.',
+    artifact: `artifact: projects/one/a.md @${'a'.repeat(40)} "Plan"`,
+    milestone: 'milestone: PR opened — https://example.test/pr/1',
+  };
+  for (const [kind, data] of Object.entries(RECORDS)) {
+    const k = kind as keyof typeof RECORDS;
+    assert.equal(recordText(k, recordData(k, data)), expected[k]);
+  }
+  assert.equal(recordText('artifact', recordData('artifact', { url: 'https://derive.test/a/1' })), 'artifact: https://derive.test/a/1');
+  assert.equal(recordText('decision', recordData('decision', { by: 'lead', question: 'Q', options: [], chosen: 'C' })), 'decision (lead): Q\nchosen: C');
+  const bad = [
+    ['decision', { ...RECORDS.decision, extra: 1 }],
+    ['decision', { ...RECORDS.decision, chosen: ' ' }],
+    ['decision', { ...RECORDS.decision, by: 'someone' }],
+    ['command', { ...RECORDS.command, agent: 'codex' }],
+    ['artifact', { url: 'https://derive.test/a/1', path: 'a.md' }],
+    ['artifact', { url: 'https://derive.test/a/1', commit: 'a'.repeat(40) }],
+    ['artifact', { path: '../a.md' }],
+    ['artifact', {}],
+    ['milestone', { link: 'x' }],
+  ] as const;
+  for (const [kind, data] of bad) assert.throws(() => recordData(kind, data), /Invalid journal data|Invalid artifact path/);
+  const at = '2026-10-02T00:00:00Z', scope = { type: 'global' };
+  assert.throws(() => entryValue({ at, scope, event_type: 'note', text: 't', data: RECORDS.milestone }), /Invalid journal data/);
+  assert.throws(() => entryValue({ at, scope, event_type: 'stop', text: 't' }), /Invalid journal data/);
 });
