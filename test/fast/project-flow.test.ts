@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseFlow, taskBranchName, validBranchName, DEFAULT_TASK_BRANCH } from '../../src/modules/projects/public.js';
+import { projectFlow, setQuestionCheckThreshold } from '../../src/app/project-flow-command.js';
 
 const file = '/home/projects/one/project/flow.json';
 
@@ -52,4 +56,23 @@ test('branch names follow git check-ref-format --branch', () => {
     'a..b', 'a@{b', 'a//b', '/a', 'a/', 'a.', '.a', 'a/.b', 'a.lock', 'a/b.lock/c']) {
     assert.equal(validBranchName(name), false, JSON.stringify(name));
   }
+});
+
+test('the question check threshold defaults to 0.7 and an invalid write leaves flow.json unchanged', t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'mypi-flow-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const projects = [{ id: 1, org: 'one', slug: 'project', code: 'MP', checkoutPath: null, repository: null }];
+  const path = join(root, 'projects', 'one', 'project', 'flow.json');
+  assert.equal(projectFlow(projects, root, 'MP').questionCheckThreshold, 0.7);
+  assert.throws(() => setQuestionCheckThreshold(projects, root, 'MP', 1.5), /questionCheckThreshold must be a number from 0 to 1/);
+  assert.throws(() => readFileSync(path), /ENOENT/);
+  mkdirSync(join(root, 'projects', 'one', 'project'), { recursive: true });
+  writeFileSync(path, '{"release":"docs/RELEASE.md"}');
+  assert.throws(() => setQuestionCheckThreshold(projects, root, 'MP', 1.5), /questionCheckThreshold must be a number from 0 to 1/);
+  assert.equal(readFileSync(path, 'utf8'), '{"release":"docs/RELEASE.md"}');
+  writeFileSync(path, '{"preset":"gitflow"}');
+  assert.throws(() => setQuestionCheckThreshold(projects, root, 'MP', 0.8), /unknown field preset/);
+  assert.equal(readFileSync(path, 'utf8'), '{"preset":"gitflow"}');
+  writeFileSync(path, '{"questionCheckThreshold":0.9}');
+  assert.equal(projectFlow(projects, root, 'one/project').questionCheckThreshold, 0.9);
 });

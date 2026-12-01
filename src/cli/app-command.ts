@@ -35,7 +35,13 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
     case 'note': return { name: 'note_add', title: a[0]!, body: source(1), scope };
     case 'error': return { name: 'error_add', project: a[0]!, text: a[1]! };
     case 'project resolve': return { name: 'project_resolve', path: a[0]! };
-    case 'project flow': return { name: 'project_flow', project: a[0]! };
+    case 'project flow': {
+      const value = opt('question-check-threshold');
+      if (value === undefined) return { name: 'project_flow', project: a[0]! };
+      const threshold = Number(value);
+      if (value.trim() === '' || !Number.isFinite(threshold)) throw new InputError('--question-check-threshold must be a number from 0 to 1');
+      return { name: 'project_flow', project: a[0]!, questionCheckThreshold: threshold };
+    }
     case 'project relativize': return { name: 'project_relativize', apply: Boolean(o['apply']) };
     case 'project remove': return { name: 'project_remove', identity: a[0]!, expectedCode: required('expected-code') };
     case 'org remove': return { name: 'org_remove', org: a[0]! };

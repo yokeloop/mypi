@@ -19,7 +19,7 @@ export type AppCommand =
   | { name: 'project_add'; identity: string; code: string; checkoutPath?: string; repository: string }
   | { name: 'project_update'; identity: string; expectedCheckoutPath?: string | null; checkoutPath?: string; expectedRepository?: string | null; repository?: string }
   | { name: 'project_resolve'; path: string }
-  | { name: 'project_flow'; project: string }
+  | { name: 'project_flow'; project: string; questionCheckThreshold?: number }
   | { name: 'project_relativize'; apply: boolean }
   | { name: 'project_remove'; identity: string; expectedCode: string }
   | { name: 'org_remove'; org: string }

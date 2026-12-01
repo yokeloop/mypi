@@ -2,7 +2,7 @@ import test from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { state } from '../support/state.js';
 import { legacyTask } from '../support/legacy-task.js';
@@ -225,12 +225,33 @@ test('project flow reports defaults, the file and refuses an invalid file', asyn
   const flow = (reference: string) => run(parseCommand(['project', 'flow', reference]), filename, root);
   const file = join(root, 'projects', 'one', 'project', 'flow.json');
   assert.deepEqual(await flow('MP'), { project: 'one/project', code: 'MP', source: 'default', file, integration: 'main',
-    taskBranch: 'task/{KEY}-{slug}', prTarget: 'main', mergeMethod: 'merge', release: null });
+    taskBranch: 'task/{KEY}-{slug}', prTarget: 'main', mergeMethod: 'merge', release: null, questionCheckThreshold: 0.7 });
   assert.equal((await flow('one/noclone') as { integration: string }).integration, 'main');
   writeFlow(root, '{"integration":"develop","taskBranch":"feature/{KEY}-{slug}","mergeMethod":"squash","release":"docs/RELEASE.md"}');
   assert.deepEqual(await flow('one/project'), { project: 'one/project', code: 'MP', source: 'file', file, integration: 'develop',
-    taskBranch: 'feature/{KEY}-{slug}', prTarget: 'develop', mergeMethod: 'squash', release: 'docs/RELEASE.md' });
+    taskBranch: 'feature/{KEY}-{slug}', prTarget: 'develop', mergeMethod: 'squash', release: 'docs/RELEASE.md', questionCheckThreshold: 0.7 });
   writeFlow(root, '{"preset":"gitflow"}');
   await assert.rejects(flow('MP'), /Invalid flow .*flow\.json: unknown field preset/);
   await assert.rejects(flow('XX'), /Unknown project: XX/);
+});
+
+test('project flow --question-check-threshold writes that field into flow.json and commits home', async t => {
+  const { filename, root } = fixture(t, []);
+  git('init', '--quiet', '--initial-branch=main', root);
+  const set = (reference: string, value: string) => run(parseCommand(['project', 'flow', reference, '--question-check-threshold', value]), filename, root);
+  const file = join(root, 'projects', 'one', 'project', 'flow.json');
+  assert.equal((await set('MP', '0.8') as { questionCheckThreshold: number }).questionCheckThreshold, 0.8);
+  assert.equal(readFileSync(file, 'utf8'), '{\n  "questionCheckThreshold": 0.8\n}\n');
+  assert.equal(git('-C', root, 'log', '-1', '--format=%s'), 'Set questionCheckThreshold of MP to 0.8');
+  assert.equal(git('-C', root, 'status', '--porcelain'), '');
+  writeFileSync(file, '{"release":"docs/RELEASE.md","mergeMethod":"squash"}');
+  git('-C', root, 'add', '-A');
+  git('-C', root, 'commit', '--quiet', '-m', 'flow');
+  const written = await set('one/project', '0.5') as { questionCheckThreshold: number; mergeMethod: string; release: string };
+  assert.deepEqual([written.questionCheckThreshold, written.mergeMethod, written.release], [0.5, 'squash', 'docs/RELEASE.md']);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { release: 'docs/RELEASE.md', mergeMethod: 'squash', questionCheckThreshold: 0.5 });
+  assert.equal(git('-C', root, 'log', '-1', '--format=%s'), 'Set questionCheckThreshold of MP to 0.5');
+  await assert.rejects(set('MP', '1.5'), /questionCheckThreshold must be a number from 0 to 1/);
+  await assert.rejects(set('MP', 'x'), /--question-check-threshold must be a number from 0 to 1/);
+  assert.equal((await run(parseCommand(['project', 'flow', 'MP']), filename, root) as { questionCheckThreshold: number }).questionCheckThreshold, 0.5);
 });

@@ -16,7 +16,7 @@ export const usage = `mypi db init
 mypi project add <org/project> --code <CODE> --repository <git-url> [--path <checkout>]
 mypi project update <org/project> [(--expected-path <previous> | --expected-unset) --path <new-absolute-directory>] [(--expected-repository <previous> | --expected-repository-unset) --repository <git-url>]
 mypi project list [--org <org>] | resolve <absolute-path>
-mypi project flow <CODE|org/project> (the project's branch flow from home/projects/<org>/<project>/flow.json, defaults without it)
+mypi project flow <CODE|org/project> [--question-check-threshold <0..1>] (the project's branch flow from home/projects/<org>/<project>/flow.json, defaults without it; with the option writes that one field into flow.json and commits home)
 mypi project relativize [--apply] (rewrites checkout and worktree paths stored absolute under this device's mypi root as projects/<org>/<project>[--<task>]; without --apply prints the plan)
 mypi project remove <org/project> --expected-code <CODE> | org remove <org> (unreferenced registrations only; home folders stay)
 mypi bootstrap | warmup [-s global|org|CODE|CODE-N] [--max-chars n]

@@ -1,6 +1,6 @@
 type ProjectRow = { code: string; org: string; slug: string; repository: string | null; checkoutPath: string | null };
 type FlowRow = { project: string; code: string; source: string; integration: string; taskBranch: string; prTarget: string;
-  mergeMethod: string; release: unknown };
+  mergeMethod: string; release: unknown; questionCheckThreshold: number };
 type CardRow = { projectId: number | null; number: number; title: string; parent: string | null; status: string; isTerminal: boolean; contextDir: string;
   worktreePath: string | null; createdAt: string; updatedAt: string };
 type EventRow = { id: number; fromKey: string; toKey: string; kind: string; message: string; createdAt: string; deliveredAt: string | null };
@@ -16,7 +16,7 @@ export function project(p: ProjectRow) {
 
 export function flow(f: FlowRow) {
   return { project: f.project, code: f.code, source: f.source, integration: f.integration, taskBranch: f.taskBranch,
-    prTarget: f.prTarget, mergeMethod: f.mergeMethod, release: f.release };
+    prTarget: f.prTarget, mergeMethod: f.mergeMethod, release: f.release, questionCheckThreshold: f.questionCheckThreshold };
 }
 
 export function task(c: CardRow, key: string) {

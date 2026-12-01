@@ -12,7 +12,7 @@ import { readWarmup, warmupScope } from './warmup.js';
 import { openTaskWorktree } from './task-worktree.js';
 import { projectGit } from '../infrastructure/git/project-git.js';
 import { contextGit } from '../infrastructure/git/context-git.js';
-import { projectFlow } from './project-flow-command.js';
+import { projectFlow, setQuestionCheckThreshold } from './project-flow-command.js';
 import { openSession } from './launcher.js';
 import { callerIdentity, forgetSession, listSessions, otherLiveSession, promptSession, registerSession, sessionKey, unregisterSession } from './sessions.js';
 import { captureArchive, importArchive } from './archive.js';
@@ -104,6 +104,7 @@ export async function executeCommand(c: AppCommand, filename: string, root?: str
   if (c.name === 'message_send') return sendMessage(runner, c, transports);
   if (c.name === 'project_flow') {
     const { projects } = await backend.run('project_list', {}) as { projects: Project[] };
+    if (c.questionCheckThreshold !== undefined) return setQuestionCheckThreshold(projects, root ?? defaultContextRoot(), c.project, c.questionCheckThreshold);
     return projectFlow(projects, root ?? defaultContextRoot(), c.project);
   }
   if (c.name === 'project_relativize') return relativizePaths(backend, c.apply);
