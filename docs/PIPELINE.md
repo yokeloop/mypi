@@ -482,9 +482,18 @@ key's `progress.md`, a section «Принято без вас» of `pr.md` and t
 version of a plan comes only from a change of its scope or of its Acceptance
 («Готово»); other details go to `progress.md` without a new agreement. `/plan` (step 4)
 and `/do` in flow mode keep the same rule. Each point below is one `AskUserQuestion`
-(in Pi one `mypi_ask`, «Pi») in the flow's chat (header ≤ 12 characters, 2–4 options,
-the recommendation first), and the run waits for the answer. No retry, no bypass, no
-weakened check in its place; `blocked` only when the engineer answers so.
+(in Pi one `mypi_ask`, «Pi») in the flow's chat, and the run waits for the answer.
+Every `AskUserQuestion` of `/plan`, `/do`, `/flow` and `/epic` has this form: header
+≤ 12 characters; two or three options of the lead, the recommended one first and
+labelled `(рекомендую)`, one line of reasoning per option; and always the last option
+«Не понимаю вопрос — поясни». Choosing it is neither an answer nor a retry: the lead
+records nothing and asks the same decision again in plain words — the context, each
+term explained, what each option leads to for the engineer, the recommendation — with
+the same options, as often as the engineer chooses it. In Pi `mypi_ask` adds
+«(рекомендую)», «Не понимаю вопрос — поясни» and «Своё слово» itself and returns
+`{"answer":null,"explain":true}` for that option (`docs/agents/agent-integration.md`).
+No retry, no bypass, no weakened check in its place; `blocked` only when the engineer
+answers so.
 
 - a dependency outside the run that is not `review`, `merged` or `done`;
 - a fork of a plan of the engineer's class, one question at a time; the lead decides
