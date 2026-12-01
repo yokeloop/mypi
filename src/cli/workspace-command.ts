@@ -9,7 +9,7 @@ import { InputError } from '../shared/errors.js';
 const specs: Record<string, [number, number, string[], string[]]> = {
   bootstrap: [0, 0, [], []],
   'project resolve': [1, 1, [], []],
-  'project flow': [1, 1, [], []],
+  'project flow': [1, 1, ['question-check-threshold'], []],
   'project relativize': [0, 0, [], ['apply']],
   'project remove': [1, 1, ['expected-code'], []],
   'org remove': [1, 1, [], []],
@@ -58,6 +58,7 @@ const specs: Record<string, [number, number, string[], string[]]> = {
   'turn check': [0, 0, ['agent', 'file', 'key', 'since'], []],
   'turn decision': [0, 0, [], ['hook']],
   'turn record': [0, 0, ['agent', 'native-id', 'file', 'since'], []],
+  'ask check': [0, 0, ['agent', 'native-id', 'file', 'call', 'question', 'options'], ['hook']],
   inbox: [0, 1, [], []],
   send: [1, 2, ['file'], []],
   open: [1, Infinity, ['agent', 'permission-mode', 'message', 'session'], ['new']],

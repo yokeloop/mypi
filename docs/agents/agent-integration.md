@@ -54,7 +54,13 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   is emitted. After an answer (an option or «Своё слово»), in a session with a key, the
   extension runs `mypi journal add --kind decision --data <{by: engineer, question,
   options, chosen, session}> -s <the key's scope>` and ignores its failure; «Не понимаю
-  вопрос — поясни» and a cancel record nothing. On interactive input that starts with `/`
+  вопрос — поясни» and a cancel record nothing. Before showing a question, in a session
+  with a key, the tool runs `mypi ask check --agent pi --native-id <id> --call <tool call
+  id> --question … --options <JSON> [--file <session>]` (20 s); on `{"ask":false,…}` it
+  returns `{"answer","custom":false,"decidedBy":"question-check","reason"}` without the
+  overlay, `herdr:blocked` or `journal add` (the CLI journaled it); a failure asks as
+  usual. The call right after «Не понимаю вопрос — поясни» skips the check, so the re-ask
+  is always shown. On interactive input that starts with `/`
   or equals «принято» the delivering `session prompt` call gets `--command <text>`, which
   journals a `command`.
   On `agent_before_settle`, when the session has a file and a registered key and the
@@ -165,7 +171,15 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   with the matcher `AskUserQuestion` runs `mypi turn decision --hook 2>/dev/null`
   (10 s) and journals one `decision` per answered question with the full answer, except
   the answer «Не понимаю вопрос — поясни» (the Stop journal skips it too); the
-  Stop journal skips a call it already recorded.
+  Stop journal skips a call it already recorded. The PreToolUse hook with the matcher
+  `AskUserQuestion` runs `mypi ask check --hook 2>/dev/null` (30 s): for a noise question
+  it journals a `decision` (`by: question_check`) and answers `deny` with the
+  recommended options, which the agent takes and lists as «решено без вас» or «принято без
+  вас»; otherwise it prints nothing and the question is shown. The re-ask after «Не
+  понимаю вопрос — поясни» is always shown. The OpenRouter key is read at call time from
+  `OPENROUTER_API_KEY`, else `openrouter.key` of Pi's `auth.json` (a string or
+  `!command`) and is never copied or printed; without a key every question is asked
+  ([M1-CLI](../M1-CLI.md), «ask check»).
 - When the MCP tool list changes, update the allow list in the same change; a fast
   test compares them. Do not add `enableAllProjectMcpServers`,
   `enabledMcpjsonServers` or `crossSessionInbound` to the tracked settings: project

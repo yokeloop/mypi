@@ -16,7 +16,7 @@ export const usage = `mypi db init
 mypi project add <org/project> --code <CODE> --repository <git-url> [--path <checkout>]
 mypi project update <org/project> [(--expected-path <previous> | --expected-unset) --path <new-absolute-directory>] [(--expected-repository <previous> | --expected-repository-unset) --repository <git-url>]
 mypi project list [--org <org>] | resolve <absolute-path>
-mypi project flow <CODE|org/project> (the project's branch flow from home/projects/<org>/<project>/flow.json, defaults without it)
+mypi project flow <CODE|org/project> [--question-check-threshold <0..1>] (the project's branch flow from home/projects/<org>/<project>/flow.json, defaults without it; with the option writes that one field into flow.json and commits home)
 mypi project relativize [--apply] (rewrites checkout and worktree paths stored absolute under this device's mypi root as projects/<org>/<project>[--<task>]; without --apply prints the plan)
 mypi project remove <org/project> --expected-code <CODE> | org remove <org> (unreferenced registrations only; home folders stay)
 mypi bootstrap | warmup [-s global|org|CODE|CODE-N] [--max-chars n]
@@ -35,6 +35,8 @@ mypi turn end --pid <pid> (reads Claude's Stop hook input from stdin; prints not
 mypi turn check --agent pi --file <session> --key <key> [--since <entry-id>] (checks the Pi turn after that session entry; prints {} or {"reason":…} for documents made outside home and edited maps over 1500 characters; errors exit 1)
 mypi turn record --agent pi --native-id <id> --file <session> [--since <entry-id>] (journals the Pi turn after that session entry: the full last reply as a stop and the turn's home files and derive links as artifacts, in the session key's scope; prints nothing)
 mypi turn decision --hook (reads Claude's PostToolUse input for AskUserQuestion from stdin and journals one decision per answered question with the full answer; prints nothing)
+mypi ask check --hook (reads Claude's PreToolUse input for AskUserQuestion from stdin; a noise question is journaled as a question_check decision and denied with the recommended option, otherwise prints nothing)
+mypi ask check [--agent claude|pi --native-id <id>] [--file <session>] [--call <id>] --question <text> --options <JSON array> (the same check for one question; prints {"ask":true} or {"ask":false,"chosen":…,"reason":…})
 mypi inbox [org|CODE|CODE-N|global|all] (prints and marks delivered the undelivered events; default: the session's registered key, else MYPI_SCOPE, else global)
 mypi send <key> [text | --file source] (a parent's instruction to its child session: delivered live or queued until the next open)
 mypi open <key...> [--agent claude|pi] [--new | --session <native-id>] [--permission-mode mode] [--message text]
@@ -59,7 +61,7 @@ Local backup still requires clean, published context files. Publication uses exi
 Results and errors are JSON; warmup prints Markdown (scope: -s, else the session's registered key, else MYPI_SCOPE, else global; --max-chars n caps it at n characters instead of 64 KiB).
 open keys: an organization slug (tb-ff), a project code (MP), CODE-N, org/project or org/project#N; it needs a running Herdr server.
 Set XDG_STATE_HOME to isolated state for development.
-With $XDG_CONFIG_HOME/mypi/server.json (remote mode) project, org remove, status, task, journal add|read, event list|emit, note, capture, error, context, session register|unregister|prompt|forget, sessions, open, warmup, turn end, turn check, turn decision, turn record, inbox, send and archive run against that mypi serve with this device's home and session registry; other commands are refused (docs/M1-CLI.md).
+With $XDG_CONFIG_HOME/mypi/server.json (remote mode) project, org remove, status, task, journal add|read, event list|emit, note, capture, error, context, session register|unregister|prompt|forget, sessions, open, warmup, turn end, turn check, turn decision, turn record, ask check, inbox, send and archive run against that mypi serve with this device's home and session registry; other commands are refused (docs/M1-CLI.md).
 `;
 
 export function parseCommand(args: string[]): Command {

@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AppCommand, OperationName, RunContext } from './commands.js';
 import { createWorkspace, initializeWorkspace } from './create-workspace.js';
@@ -12,7 +13,7 @@ import { readWarmup, warmupScope } from './warmup.js';
 import { openTaskWorktree } from './task-worktree.js';
 import { projectGit } from '../infrastructure/git/project-git.js';
 import { contextGit } from '../infrastructure/git/context-git.js';
-import { projectFlow } from './project-flow-command.js';
+import { projectFlow, setQuestionCheckThreshold } from './project-flow-command.js';
 import { openSession } from './launcher.js';
 import { callerIdentity, forgetSession, listSessions, otherLiveSession, promptSession, registerSession, sessionKey, unregisterSession } from './sessions.js';
 import { captureArchive, importArchive } from './archive.js';
@@ -28,6 +29,17 @@ import type { Project } from '../modules/projects/public.js';
 import { isDeviceBackend } from './device-paths.js';
 import { relativizePaths } from './project-relativize.js';
 import { createApiToken, listApiTokens, revokeApiToken } from './api-tokens.js';
+import { askCheck } from './question-check.js';
+import { openRouterKey } from '../infrastructure/jev/openrouter-key.js';
+
+function readText(path: string): string | undefined {
+  try { return readFileSync(path, 'utf8'); } catch { return undefined; }
+}
+
+function shellOutput(command: string): string | undefined {
+  const result = spawnSync('sh', ['-c', command], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+  return result.error || result.status !== 0 ? undefined : result.stdout;
+}
 
 function homeFolder(root: string | undefined, path: string): string | null {
   return existsSync(join(root ?? defaultContextRoot(), path)) ? path : null;
@@ -59,7 +71,7 @@ async function runCommandOperation(c: OperationCommand, backend: Backend, root: 
 
 const reads = new Set(['journal_page', 'task_page', 'context_read']);
 const REMOTE_SESSION_COMMANDS: ReadonlySet<string> = new Set(['session_register', 'session_unregister', 'session_prompt', 'session_forget', 'warmup',
-  'event_emit', 'turn_end', 'turn_check', 'turn_decision', 'turn_record', 'inbox', 'message_send', 'sessions', 'task_worktree', 'open_session']);
+  'event_emit', 'turn_end', 'turn_check', 'turn_decision', 'turn_record', 'ask_check', 'inbox', 'message_send', 'sessions', 'task_worktree', 'open_session']);
 const REMOTE_ARCHIVE_COMMANDS: ReadonlySet<string> = new Set(['archive_capture', 'archive_import']);
 export async function executeCommand(c: AppCommand, filename: string, root?: string,
   transports: EventTransports = {}, context: RunContext = {}, backend: Backend = localBackend(filename, root)): Promise<unknown> {
@@ -100,10 +112,13 @@ export async function executeCommand(c: AppCommand, filename: string, root?: str
   if (c.name === 'turn_check') return turnCheck(runner, c, root ?? defaultContextRoot());
   if (c.name === 'turn_decision') return turnDecision(runner, c);
   if (c.name === 'turn_record') return turnRecord(runner, c, root ?? defaultContextRoot(), undefined, path => contextGit(root ?? defaultContextRoot()).committed(path));
+  if (c.name === 'ask_check') return askCheck(runner, backend, root ?? defaultContextRoot(), c,
+    { fetch: globalThis.fetch, apiKey: () => openRouterKey(process.env, readText, shellOutput), readFile: readText });
   if (c.name === 'inbox') return readInbox(runner, c);
   if (c.name === 'message_send') return sendMessage(runner, c, transports);
   if (c.name === 'project_flow') {
     const { projects } = await backend.run('project_list', {}) as { projects: Project[] };
+    if (c.questionCheckThreshold !== undefined) return setQuestionCheckThreshold(projects, root ?? defaultContextRoot(), c.project, c.questionCheckThreshold);
     return projectFlow(projects, root ?? defaultContextRoot(), c.project);
   }
   if (c.name === 'project_relativize') return relativizePaths(backend, c.apply);

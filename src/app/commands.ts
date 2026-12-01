@@ -19,7 +19,7 @@ export type AppCommand =
   | { name: 'project_add'; identity: string; code: string; checkoutPath?: string; repository: string }
   | { name: 'project_update'; identity: string; expectedCheckoutPath?: string | null; checkoutPath?: string; expectedRepository?: string | null; repository?: string }
   | { name: 'project_resolve'; path: string }
-  | { name: 'project_flow'; project: string }
+  | { name: 'project_flow'; project: string; questionCheckThreshold?: number }
   | { name: 'project_relativize'; apply: boolean }
   | { name: 'project_remove'; identity: string; expectedCode: string }
   | { name: 'org_remove'; org: string }
@@ -68,6 +68,8 @@ export type AppCommand =
   | { name: 'turn_check'; agent: 'pi'; file: string; key: string; since?: string }
   | { name: 'turn_decision'; agent: 'claude'; nativeId: string; decisions: TurnDecision[] }
   | { name: 'turn_record'; agent: 'pi'; nativeId: string; file: string; since?: string }
+  | { name: 'ask_check'; hook?: { nativeId: string; transcript?: string; call: string; questions: { question: string; options: string[] }[] };
+    agent?: 'claude' | 'pi'; nativeId?: string; file?: string; call?: string; question?: string; options?: string[] }
   | { name: 'event_list'; to?: string; from?: string; kind?: 'turn_end' | 'waiting' | 'milestone' | 'message'; delivered?: boolean; q?: string; before?: number; limit: number }
   | { name: 'inbox'; key?: string; session?: SessionHint; envScope?: string }
   | { name: 'message_send'; key: string; body: TextInput; session?: SessionHint; envScope?: string; runtime?: string }

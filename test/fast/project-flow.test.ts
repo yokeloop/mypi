@@ -6,7 +6,7 @@ const file = '/home/projects/one/project/flow.json';
 
 test('a flow parses its explicit fields as given, without defaults', () => {
   assert.deepEqual(parseFlow('{}', file), {});
-  const full = { integration: 'develop', taskBranch: 'feature/{KEY}-{slug}', prTarget: 'develop', mergeMethod: 'squash', release: 'docs/RELEASE.md' };
+  const full = { integration: 'develop', taskBranch: 'feature/{KEY}-{slug}', prTarget: 'develop', mergeMethod: 'squash', release: 'docs/RELEASE.md', questionCheckThreshold: 0.8 };
   assert.deepEqual(parseFlow(JSON.stringify(full), file), full);
   assert.deepEqual(parseFlow('{"release":"https://example.test/release"}', file), { release: 'https://example.test/release' });
   assert.equal(DEFAULT_TASK_BRANCH, 'task/{KEY}-{slug}');
@@ -33,6 +33,9 @@ test('an invalid flow is refused with the file and the field', () => {
     ['{"mergeMethod":"fast-forward"}', 'mergeMethod must be merge, squash or rebase'],
     ['{"mergeMethod":1}', 'mergeMethod must be merge, squash or rebase'],
   ];
+  for (const value of ['"0.7"', '-0.1', '1.5']) {
+    cases.push(['{"questionCheckThreshold":' + value + '}', 'questionCheckThreshold must be a number from 0 to 1']);
+  }
   const release = 'release must be an https URL or a path relative to the project\'s clone';
   for (const value of [1, '', '  ', 'docs/\u0007.md', '/etc/release.md', 'docs/../RELEASE.md', 'http://example.test/release', 'ftp://example.test/r', 'https://']) {
     cases.push([JSON.stringify({ release: value }), release]);

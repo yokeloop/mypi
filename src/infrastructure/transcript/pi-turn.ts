@@ -111,3 +111,14 @@ export function piTurnJournal(path: string, since?: string): { actions: TurnActi
   const last = turn.messages.filter(message => message.role === 'assistant').at(-1);
   return { actions: actionsOf(turn.messages, turn.cwd), published, stop: last === undefined ? '' : texts(last.content) };
 }
+
+export function piQuestionContext(path: string): { engineer: string; agentText: string } | undefined {
+  const turn = turnMessages(path);
+  if (turn === undefined) return undefined;
+  const index = turn.messages.findLastIndex(message => message.role === 'user');
+  const user = turn.messages[index];
+  const engineer = user === undefined ? '' : typeof user.content === 'string' ? user.content : texts(user.content);
+  const agentText = turn.messages.slice(index + 1).filter(message => message.role === 'assistant').map(message => texts(message.content))
+    .filter(text => text !== '').join('\n');
+  return { engineer, agentText };
+}

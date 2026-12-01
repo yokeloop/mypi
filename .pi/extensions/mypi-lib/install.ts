@@ -335,5 +335,16 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
     if (key === undefined || registered === undefined) return;
     await pi.exec('node', [cli, 'journal', 'add', '--kind', 'decision', '--data', JSON.stringify({ by: 'engineer', question: d.question, options: d.options,
       chosen: d.answer, session: registered }), '-s', scopeReference(key)], { cwd: root, timeout: 5000 });
+  }, ({ toolCallId, question, options, file }) => {
+    if (registered === undefined) return undefined;
+    const id = registered;
+    return (async () => {
+      const result = await pi.exec('node', [cli, 'ask', 'check', '--agent', 'pi', '--native-id', id, '--call', toolCallId, '--question', question,
+        '--options', JSON.stringify(options), ...(file ? ['--file', file] : [])], { cwd: root, timeout: 20000 });
+      if (result.code !== 0 || result.killed) return undefined;
+      const verdict = JSON.parse(result.stdout) as { ask?: unknown; chosen?: unknown; reason?: unknown };
+      return verdict.ask === false && typeof verdict.chosen === 'string' && typeof verdict.reason === 'string'
+        ? { chosen: verdict.chosen, reason: verdict.reason } : undefined;
+    })();
   });
 }

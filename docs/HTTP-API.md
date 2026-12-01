@@ -153,7 +153,7 @@ refused:
 Response shapes:
 
 - `project`: `{ code, org, slug, identity, repository, checkoutPath }`
-- `flow`: `{ project, code, source, integration, taskBranch, prTarget, mergeMethod, release }`
+- `flow`: `{ project, code, source, integration, taskBranch, prTarget, mergeMethod, release, questionCheckThreshold }`
 - `task`: `{ key, project, number, title, parent, status, isTerminal, contextDir, worktreePath, createdAt, updatedAt }`
   (`parent` is the key of the parent task or `null`)
 - `event`: `{ id, from, to, kind, text, createdAt, deliveredAt }`
