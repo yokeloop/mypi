@@ -18,12 +18,13 @@ Check, in this order:
 6. New weight: gates, rules, statuses, mandatory sections, commands or roles nobody asked for.
 7. Shorter path: whether fewer subtasks, fewer files, or no new skill or role reach the same goals.
 8. Size and order: every subtask fits one PR (one part of the system, few areas); a subtask that only proves a possibility is a spike with a timebox and a verdict; an epic that brings a new system starts with a walking skeleton, the smallest end-to-end run visible with one command. A finding here takes the type `simpler`.
+9. The engineer can judge: the research gives the context of its goal, explains each new term or mechanism in plain words where it first appears, and for every choice it brings says what each option leads to for the engineer and names one recommendation («How to ask when a question is needed» in `home/vision.md`). A finding here takes the type `engineer-cannot-judge`.
 The simplicity checks read against «What a good result is» in `home/vision.md`; do not restate it.
 A finding of the engineer's class — a change of a gate or of the approval rules, a «расширение» kept, a fork of classes K1–K8 of `home/vision.md` — is phrased as a choice for the engineer; every other finding is phrased as a fix the lead decides.
 
 Then try to refute each candidate finding yourself; drop every finding that does not survive. At most 12 findings, most valuable first.
 
-Each finding: type (not-requested | breaks | inflated | simpler | reinvented | new-gate | stale-base | fact | postpone), "now" (what the research says now), "proposal", "gain_loss" (what we gain / what we lose), "reasoning" (with file:line). Text fields in the engineer's language.
+Each finding: type (not-requested | breaks | inflated | simpler | reinvented | new-gate | stale-base | fact | postpone | engineer-cannot-judge), "now" (what the research says now), "proposal", "gain_loss" (what we gain / what we lose), "reasoning" (with file:line). Text fields in the engineer's language.
 
 Final message: exactly one JSON object {"main_sha_checked": "<sha>", "findings": [{"id", "type", "now", "proposal", "gain_loss", "reasoning"}]}.
 
@@ -33,6 +34,6 @@ Your final message is your report, and it returns to the parent as the tool resu
 
 ```json
 { "main_sha_checked": "<sha>",
-  "findings": [{ "id": 1, "type": "not-requested | breaks | inflated | simpler | reinvented | new-gate | stale-base | fact | postpone",
+  "findings": [{ "id": 1, "type": "not-requested | breaks | inflated | simpler | reinvented | new-gate | stale-base | fact | postpone | engineer-cannot-judge",
     "now": "…", "proposal": "…", "gain_loss": "…", "reasoning": "… file:line" }] }
 ```
