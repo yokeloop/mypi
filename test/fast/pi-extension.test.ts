@@ -450,6 +450,8 @@ test('pi extension mypi_ask records the engineer\'s answer as a decision', async
   install(pi.api, root, serve, undefined);
   pi.state.key = 'MP-12';
   await pi.start('startup');
+  const registration = pi.state.result;
+  pi.state.result = (command, args) => args[1] === 'ask' ? { code: 0, killed: false, stdout: '{"ask":true}\n', stderr: '' } : registration(command, args);
   const tool = pi.tools.get('mypi_ask');
   const ask = async (answers: (string | undefined)[]) => {
     const ctx = { hasUI: true, ui: { async select() { return answers.shift(); }, async input() { return answers.shift(); } } };
@@ -457,19 +459,69 @@ test('pi extension mypi_ask records the engineer\'s answer as a decision', async
     const result = await tool.execute('call-1', { question: 'Q?\n\nWhy.', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx);
     return { result, calls: pi.calls.slice(before) };
   };
+  const askCheck = ['node', [cli, 'ask', 'check', '--agent', 'pi', '--native-id', 's1', '--call', 'call-1', '--question', 'Q?\n\nWhy.', '--options', '["A","B"]'],
+    { cwd: root, timeout: 20000 }];
   const decision = (chosen: string) => ['node', [cli, 'journal', 'add', '--kind', 'decision', '--data',
     JSON.stringify({ by: 'engineer', question: 'Q?\n\nWhy.', options: ['A', 'B'], chosen, session: 's1' }), '-s', 'task:MP-12'], { cwd: root, timeout: 5000 }];
   const own = 'Своё решение целиком: ' + 'слово '.repeat(200).trim();
   const typed = await ask(['Своё слово', own]);
   assert.deepEqual(typed.result.details, { answer: own, custom: true });
-  assert.deepEqual(typed.calls, [decision(own)]);
-  assert.deepEqual((await ask(['B'])).calls, [decision('B')]);
+  assert.deepEqual(typed.calls, [askCheck, decision(own)]);
+  assert.deepEqual((await ask(['B'])).calls, [askCheck, decision('B')]);
   const explained = await ask(['Не понимаю вопрос — поясни']);
   assert.deepEqual(explained.result.details, { answer: null, explain: true });
-  assert.deepEqual(explained.calls, []);
+  assert.deepEqual(explained.calls, [askCheck]);
   assert.deepEqual((await ask([undefined])).calls, []);
   pi.state.result = () => { throw new Error('spawn node ENOENT'); };
   assert.deepEqual((await ask(['A (рекомендую)'])).result.details, { answer: 'A', custom: false });
+});
+
+test('pi extension mypi_ask returns a noise question without asking and asks when the check fails', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  await pi.start('startup');
+  const registration = pi.state.result;
+  let check = { code: 0, killed: false, stdout: '{"ask":false,"chosen":"A","reason":"r"}\n', stderr: '' };
+  pi.state.result = (command, args) => args[1] === 'ask' ? check : registration(command, args);
+  const tool = pi.tools.get('mypi_ask');
+  const shown: string[] = [];
+  const ctx = { hasUI: true, ui: { async select() { shown.push('select'); return 'B'; }, async input() { shown.push('input'); return undefined; },
+    async custom() { shown.push('custom'); return 'B'; } } };
+  const emitted = pi.emits.length;
+  const before = pi.calls.length;
+  const result = await tool.execute('call-2', { question: 'Go on?', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx);
+  assert.deepEqual(result.details, { answer: 'A', custom: false, decidedBy: 'question-check', reason: 'r' });
+  assert.deepEqual(shown, []);
+  assert.equal(pi.emits.length, emitted);
+  assert.deepEqual(pi.calls.slice(before).map(call => (call[1] as string[]).slice(1, 3)), [['ask', 'check']]);
+  check = { code: 1, killed: false, stdout: '', stderr: 'failed' };
+  assert.deepEqual((await tool.execute('call-3', { question: 'Go on?', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx)).details,
+    { answer: 'B', custom: false });
+  assert.deepEqual(shown, ['select']);
+});
+
+test('pi extension mypi_ask shows the re-ask after «Не понимаю вопрос — поясни» without the check', async () => {
+  const pi = stub();
+  install(pi.api, root, serve, undefined);
+  pi.state.key = 'MP-12';
+  await pi.start('startup');
+  const registration = pi.state.result;
+  let check = { code: 0, killed: false, stdout: '{"ask":true}\n', stderr: '' };
+  pi.state.result = (command, args) => args[1] === 'ask' ? check : registration(command, args);
+  const tool = pi.tools.get('mypi_ask');
+  const answers = ['Не понимаю вопрос — поясни', 'B'];
+  const ctx = { hasUI: true, ui: { async select() { return answers.shift(); }, async input() { return undefined; } } };
+  const checks = async (run: () => Promise<{ details: unknown }>) => {
+    const before = pi.calls.length;
+    const result = await run();
+    return { details: result.details, checks: pi.calls.slice(before).filter(call => (call[1] as string[])[1] === 'ask').length };
+  };
+  const call = (id: string) => () => tool.execute(id, { question: 'Go on?', options: ['A', 'B'] }, new AbortController().signal, undefined, ctx);
+  assert.deepEqual(await checks(call('c1')), { details: { answer: null, explain: true }, checks: 1 });
+  check = { code: 0, killed: false, stdout: '{"ask":false,"chosen":"A","reason":"r"}\n', stderr: '' };
+  assert.deepEqual(await checks(call('c2')), { details: { answer: 'B', custom: false }, checks: 0 });
+  assert.deepEqual(await checks(call('c3')), { details: { answer: 'A', custom: false, decidedBy: 'question-check', reason: 'r' }, checks: 1 });
 });
 
 test('pi extension /open runs mypi open and notifies its result', async () => {

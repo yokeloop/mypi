@@ -13,6 +13,7 @@ export interface AskComponent { render(width: number): string[]; handleInput?(da
 export interface AskContext {
   hasUI: boolean;
   mode?: string;
+  sessionManager?: { getSessionFile(): string | undefined };
   ui: {
     select(title: string, options: string[], opts?: { signal?: AbortSignal }): Promise<string | undefined>;
     input(title: string, placeholder?: string, opts?: { signal?: AbortSignal }): Promise<string | undefined>;
@@ -21,7 +22,8 @@ export interface AskContext {
   };
 }
 
-type AskDetails = { answer: string; custom: boolean } | { answer: null; cancelled: true } | { answer: null; error: 'no-ui' } | { answer: null; explain: true };
+type AskDetails = { answer: string; custom: boolean } | { answer: null; cancelled: true } | { answer: null; error: 'no-ui' } | { answer: null; explain: true }
+  | { answer: string; custom: false; decidedBy: 'question-check'; reason: string };
 
 export interface AskTool {
   name: string;
@@ -167,11 +169,13 @@ function askComponent(question: string, list: string[], tui: AskTui, theme: AskT
 }
 
 export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: AskEvents },
-  onAnswer?: (d: { question: string; options: string[]; answer: string }) => Promise<void>): void {
+  onAnswer?: (d: { question: string; options: string[]; answer: string }) => Promise<void>,
+  check?: (d: { toolCallId: string; question: string; options: string[]; file?: string }) => Promise<{ chosen: string; reason: string } | undefined> | undefined): void {
+  let explained = false;
   pi.registerTool({
     name: 'mypi_ask',
     label: 'mypi ask',
-    description: 'Ask the engineer one question and wait for the answer. options: 2–4 short labels, the recommended one first; the tool marks it «(рекомендую)» and adds «Не понимаю вопрос — поясни» and «Своё слово» for a typed answer. Write question as short paragraphs separated by a blank line: the facts first, then one line of reasoning per option; the engineer may read it on a phone-sized screen. Returns {"answer","custom"}; {"answer":null,"explain":true} when the engineer does not understand the question — not an answer and not a cancel: record nothing and call mypi_ask again for the same decision with the same options, the question rewritten in plain words: the context, each term explained, what each option leads to for the engineer, and the recommendation; {"answer":null,"cancelled":true} when the engineer cancels — then stop; record no answer to it.',
+    description: 'Ask the engineer one question and wait for the answer. options: 2–4 short labels, the recommended one first; the tool marks it «(рекомендую)» and adds «Не понимаю вопрос — поясни» and «Своё слово» for a typed answer. Write question as short paragraphs separated by a blank line: the facts first, then one line of reasoning per option; the engineer may read it on a phone-sized screen. Returns {"answer","custom"}; {"answer":null,"explain":true} when the engineer does not understand the question — not an answer and not a cancel: record nothing and call mypi_ask again for the same decision with the same options, the question rewritten in plain words: the context, each term explained, what each option leads to for the engineer, and the recommendation; {"answer":null,"cancelled":true} when the engineer cancels — then stop; record no answer to it. A noise question may return without asking: {answer, custom:false, decidedBy:"question-check", reason} — proceed with that answer and list it as «решено без вас» or «принято без вас» (docs/PIPELINE.md); the re-ask after explain is always shown.',
     parameters: {
       type: 'object',
       properties: {
@@ -182,14 +186,22 @@ export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: As
       additionalProperties: false,
     },
     executionMode: 'sequential',
-    async execute(_toolCallId, params, signal, _onUpdate, ctx) {
+    async execute(toolCallId, params, signal, _onUpdate, ctx) {
+      const skip = explained;
+      explained = false;
       if (!ctx.hasUI) return { content: [{ type: 'text', text: 'Error: mypi_ask needs the interactive Pi UI; nothing was asked.' }],
         details: { answer: null, error: 'no-ui' }, isError: true };
+      const done = (details: AskDetails) => ({ content: [{ type: 'text' as const, text: JSON.stringify(details) }], details });
+      const file = ctx.sessionManager?.getSessionFile();
+      const pending = skip ? undefined : check?.({ toolCallId, question: params.question, options: params.options, ...(file === undefined ? {} : { file }) });
+      if (pending !== undefined) {
+        const taken = await pending.catch(() => undefined);
+        if (taken !== undefined) return done({ answer: taken.chosen, custom: false, decidedBy: 'question-check', reason: taken.reason });
+      }
       const blocked = (data: { active: true; label: string } | { active: false }) => pi.events?.emit('herdr:blocked', data);
       blocked({ active: true, label: 'mypi_ask' });
       try {
         const list = [params.options[0] + ' (рекомендую)', ...params.options.slice(1), EXPLAIN, OWN_WORD];
-        const done = (details: AskDetails) => ({ content: [{ type: 'text' as const, text: JSON.stringify(details) }], details });
         const cancelled = done({ answer: null, cancelled: true });
         const choose = async (): Promise<string | undefined> => {
           if (ctx.mode !== 'tui' || typeof ctx.ui.custom !== 'function') return ctx.ui.select(params.question, list, { signal });
@@ -210,7 +222,10 @@ export function registerAsk(pi: { registerTool(tool: AskTool): void; events?: As
         const choice = await choose();
         if (choice === undefined) return cancelled;
         const index = list.indexOf(choice);
-        if (index === list.length - 2) return done({ answer: null, explain: true });
+        if (index === list.length - 2) {
+          explained = true;
+          return done({ answer: null, explain: true });
+        }
         if (index === list.length - 1) {
           const typed = (await ctx.ui.input(OWN_WORD + ':', undefined, { signal }))?.trim();
           if (!typed) return cancelled;
