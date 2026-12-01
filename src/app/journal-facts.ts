@@ -1,5 +1,6 @@
 import type { createApp } from './create-app.js';
-import type { EventType } from '../modules/knowledge/public.js';
+import { createJournal } from '../modules/knowledge/public.js';
+import type { EventType, RecordKind } from '../modules/knowledge/public.js';
 import type { Scope } from '../shared/scope.js';
 
 export function keyScope(key: string): Scope {
@@ -10,6 +11,11 @@ export function keyScope(key: string): Scope {
 
 export function appendFact(app: Pick<ReturnType<typeof createApp>, 'journalStore'>, scope: Scope, type: EventType, text: string): string {
   return app.journalStore.append({ at: new Date().toISOString(), scope, event_type: type, text });
+}
+
+export function appendRecord(app: Pick<ReturnType<typeof createApp>, 'journalStore'>, scope: Scope, kind: RecordKind, data: unknown): string {
+  const journal = createJournal(app.journalStore, () => {}, () => ({ resolve: () => {}, contains: () => false }), () => new Date().toISOString());
+  return journal.append(journal.recordKind(scope, kind, data));
 }
 
 export function messageText(id: number, from: string, message: string): string {

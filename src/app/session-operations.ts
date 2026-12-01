@@ -1,7 +1,6 @@
 import { hostname } from 'node:os';
 import { createApp } from './create-app.js';
-import { workspaceRecords } from './create-workspace.js';
-import { appendFact, keyScope, sendParentMessage } from './journal-facts.js';
+import { appendFact, appendRecord, keyScope, sendParentMessage } from './journal-facts.js';
 import { trustedCheckoutPaths } from '../infrastructure/filesystem/paths.js';
 import type { EventRow } from '../modules/events/public.js';
 import type { Entry } from '../modules/knowledge/public.js';
@@ -105,21 +104,17 @@ export const sessionOperations = {
         switched = { key, agent: prompted.previous.agent, device: prompted.previous.device, entries, since: prompted.since, worktree };
       } catch { switched = null; }
     }
-    if (i.command !== undefined) {
-      const { journal } = workspaceRecords(app, () => new Date().toISOString());
-      journal.append(journal.recordKind(keyJournalScope(key), 'command', { text: i.command, agent: i.agent, session: i.nativeId }));
-    }
+    if (i.command !== undefined) appendRecord(app, keyJournalScope(key), 'command', { text: i.command, agent: i.agent, session: i.nativeId });
     const events = i.claim ? app.events.claim(key, prompted.id, { takeOver: true }) : [];
     return { key, id: prompted.id, switched, events };
   })),
   journal_turn: (t, i) => db(t, false, app => {
     const key = app.sessions(undefined).nativeKey({ agent: i.agent, nativeId: i.nativeId });
     if (key === null) return { key: null, saved: [] };
-    const { journal } = workspaceRecords(app, () => new Date().toISOString());
     const saved = app.serialize(() => i.entries.flatMap(({ kind, data }) => {
       const session = data['session'], call = data['call'];
       if (kind === 'decision' && typeof session === 'string' && typeof call === 'string' && app.journalStore.decisionRecorded(session, call)) return [];
-      return [journal.append(journal.recordKind(keyJournalScope(key), kind, data))];
+      return [appendRecord(app, keyJournalScope(key), kind, data)];
     }));
     return { key, saved };
   }),
