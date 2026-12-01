@@ -46,6 +46,7 @@ event emit --from <key> [--to <parent>] [--waiting] [--message text] | --waiting
 event list [--to <key>] [--from <key>] [--kind turn_end|waiting|milestone|message] [--delivered true|false] [--q text] [--before <id>] [--limit n]
 turn end --pid <pid>
 turn check --agent pi --file <session> --key <key> [--since <entry-id>]
+turn decision --hook
 inbox [org | CODE | CODE-N | global | all]
 send MP-12 "next step" | send MP-12 --file step.md
 open MP MP-12 | open tb-ff | open MP-12 --message "next step"
@@ -336,7 +337,7 @@ A device works against the database of a `mypi serve` on another machine when it
   files are read from the server and compared on the device. `--adopt-source` answers
   `adopt-source is not available in remote mode`.
 - `session register|unregister|prompt|forget`, `warmup`, `event emit`, `turn end`,
-  `turn check`, `inbox` and `send`, and the MCP tools `warmup`, `inbox` and `send_message`, run their
+  `turn check`, `turn decision`, `inbox` and `send`, and the MCP tools `warmup`, `inbox` and `send_message`, run their
   database work as operations on the server. The session registry, sockets, transcripts,
   home and Git stay on the device; session rows and events live on the server.
   `session prompt` waits for the server at most 1.5 s. `session subscribe --pid <pid>`

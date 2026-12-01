@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import type { AppCommand, Artifact, EventType, RecordKind, TextInput } from '../app/commands.js';
 import { RECORD_KINDS } from '../app/commands.js';
 import { readInputFile } from '../app/input-text.js';
-import { captureInput, commandText, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
+import { captureInput, commandText, decisionInput, hookInput, notificationInput, promptInput, sessionHint, stopInput } from '../app/session-input.js';
 import { resolveApiTokensPath } from '../app/api-tokens.js';
 import { InputError } from '../shared/errors.js';
 import { PAGE_LIMIT_DEFAULT } from '../shared/page.js';
@@ -196,6 +196,11 @@ export function appCommand(command: Exclude<Command, { type: 'help' }>, env: Rea
       if (required('agent') !== 'pi') throw new InputError('--agent must be pi');
       return { name: 'turn_check', agent: 'pi', file: required('file'), key: required('key'),
         ...(opt('since') === undefined ? {} : { since: opt('since')! }) };
+    }
+    case 'turn decision': {
+      if (!o['hook']) throw new InputError('turn decision requires --hook');
+      const input = decisionInput(readInputFile(0));
+      return { name: 'turn_decision', agent: 'claude', nativeId: input.nativeId, decisions: input.decisions };
     }
     case 'archive capture': {
       const agent = required('agent');

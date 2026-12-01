@@ -86,6 +86,12 @@ export async function turnEnd(runner: SessionRunner, c: Of<'turn_end'>, home: st
   return { ...result, reason: null };
 }
 
+export async function turnDecision(runner: SessionRunner, c: Of<'turn_decision'>): Promise<string> {
+  if (c.decisions.length > 0) await runner.run('journal_turn', { agent: c.agent, nativeId: c.nativeId, entries: c.decisions.map(d => ({ kind: 'decision',
+    data: { by: 'engineer', question: d.question, options: d.options, chosen: d.chosen, session: c.nativeId, call: d.call } })) });
+  return '';
+}
+
 export async function turnCheck(runner: SessionRunner, c: Of<'turn_check'>, home: string,
   readActions: (path: string, since?: string) => TurnAction[] | undefined = piTurnActions): Promise<{ reason?: string }> {
   const actions = readActions(c.file, c.since);
