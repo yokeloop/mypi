@@ -317,7 +317,7 @@ Claude skills with these bindings:
 | `/do <KEY> --base flow/<name>` with `task-executor` and `task-reviewer` | the plan's «Execution»: a template of `integrations/pi-flow/` or `home/pi-flow/` through `subagent`, fixes by `subagent({ action: "resume" })` of the executor |
 | the live acceptance of `/flow` | the `tester` role by the project's stand document `<project home>/stand.md` |
 | the manual check, then a typed `/mp-ship flow/<name>` | the stand handed over in the question «Одобрить / Замечания / Стоп»; «Одобрить» runs the `/mp-ship` procedure and the release |
-| the `task-executor` teammate of `/epic` and `SendMessage` | the `executor` role in research mode through `subagent`; the review findings, version 2 and an edit of the subtask list by `subagent({ action: "resume" })`, a fresh `executor` with the research-mode task when the run is not retained |
+| the `task-executor` teammate of `/epic` and `SendMessage` | the `executor` role in research mode through `subagent`; the review findings, version 2 and the remarks of «Правки» on version 2 by `subagent({ action: "resume" })`, a fresh `executor` with the research-mode task when the run is not retained |
 | `task-reviewer` and `plan-challenger` of `/epic` | the roles `reviewer` (a review of the document, `outsidePlan` empty) and `challenger` |
 | «Согласовать» on version 2 of `/epic` runs the `flow` skill | the lead reads `integrations/skills/flow/SKILL.md` and follows it in the same chat with `<name> <KEY>` |
 | the derive MCP tools | `mcp__derive__*` through codemode; the upload by `curl` |
