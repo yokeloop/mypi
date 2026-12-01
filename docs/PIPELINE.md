@@ -312,7 +312,7 @@ Claude skills with these bindings:
 | --- | --- |
 | the skill `.claude/skills/flow` | the extension command `/flow`, which sends `/skill:flow <args>` |
 | the skill `.claude/skills/epic` | the extension command `/epic`, which sends `/skill:epic <args>` |
-| `AskUserQuestion` | the extension tool `mypi_ask`: `question` and 2–4 `options`, the recommended one first; the tool marks it «(рекомендую)» and adds «Своё слово» |
+| `AskUserQuestion` | the extension tool `mypi_ask`: `question` and 2–4 `options`, the recommended one first; the tool marks it «(рекомендую)» and adds «Не понимаю вопрос — поясни» and «Своё слово»; the first returns `{"answer":null,"explain":true}` and the lead asks again explained («Where /flow waits for the engineer») |
 | the `plan` skill with `plan-scout` and `plan-writer` | `subagent`: `integrations/pi-flow/investigate.js` with `scout`, then `planner` |
 | `/do <KEY> --base flow/<name>` with `task-executor` and `task-reviewer` | the plan's «Execution»: a template of `integrations/pi-flow/` or `home/pi-flow/` through `subagent`, fixes by `subagent({ action: "resume" })` of the executor |
 | the live acceptance of `/flow` | the `tester` role by the project's stand document `<project home>/stand.md` |
