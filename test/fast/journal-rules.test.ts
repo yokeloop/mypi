@@ -15,8 +15,10 @@ const RECORDS = {
 
 test('journal validates envelope and applies overall ordering/limit even for unordered input', () => {
   const rows = [3, 1, 2].map(day => ({ at: '2026-10-0' + day + 'T00:00:00Z', scope: { type: 'global' }, event_type: 'note', text: String(day) }));
-  const journal = createJournal({ append: () => '', entries: () => rows }, () => {}, () => ({ resolve: () => {}, contains: sameScope }), () => '2026-10-02T00:00:00Z');
+  const entries = (_from?: string, _to?: string, filter?: { newestFirst?: boolean }) => filter?.newestFirst ? [...rows].sort((a, b) => b.at.localeCompare(a.at)) : rows;
+  const journal = createJournal({ append: () => '', entries }, () => {}, () => ({ resolve: () => {}, contains: sameScope }), () => '2026-10-02T00:00:00Z');
   assert.deepEqual(journal.read({ type: 'global' }, { limit: 2 }).map(e => e.text), ['2', '3']);
+  assert.deepEqual(journal.read({ type: 'global' }).map(e => e.text), ['1', '2', '3']);
   for (const scope of [{ type: 'global', key: null }, { type: 'all' }, [], { type: 'task', key: 'REQ-0' }]) {
     assert.throws(() => journal.record(scope as never, 'bad'));
   }
@@ -83,4 +85,24 @@ test('record data is checked per kind and renders the entry text', () => {
   const at = '2026-10-02T00:00:00Z', scope = { type: 'global' };
   assert.throws(() => entryValue({ at, scope, event_type: 'note', text: 't', data: RECORDS.milestone }), /Invalid journal data/);
   assert.throws(() => entryValue({ at, scope, event_type: 'stop', text: 't' }), /Invalid journal data/);
+});
+
+test('a limited read by kind returns the newest entries of that kind in time order', () => {
+  const at = (h: number) => '2026-10-02T0' + h + ':00:00Z';
+  const rows = [
+    { at: at(1), scope: { type: 'global' }, event_type: 'stop', text: 's1', data: { text: 's1', agent: 'pi', session: 'p' } },
+    { at: at(2), scope: { type: 'global' }, event_type: 'note', text: 'n' },
+    { at: at(3), scope: { type: 'global' }, event_type: 'stop', text: 's2', data: { text: 's2', agent: 'pi', session: 'p' } },
+    { at: at(4), scope: { type: 'global' }, event_type: 'stop', text: 's3', data: { text: 's3', agent: 'pi', session: 'p' } },
+    { at: at(5), scope: { type: 'global' }, event_type: 'note', text: 'n2' },
+  ];
+  const seen: unknown[] = [];
+  const entries = (_from?: string, _to?: string, filter?: { type?: string; newestFirst?: boolean }) => {
+    seen.push(filter);
+    return filter?.newestFirst ? [...rows].reverse() : rows;
+  };
+  const journal = createJournal({ append: () => '', entries }, () => {}, () => ({ resolve: () => {}, contains: sameScope }), () => at(6));
+  assert.deepEqual(journal.read('all', { type: 'stop', limit: 2 }).map(e => e.text), ['s2', 's3']);
+  assert.deepEqual(journal.read('all', { type: 'stop' }).map(e => e.text), ['s1', 's2', 's3']);
+  assert.deepEqual(seen, [{ type: 'stop', newestFirst: true }, { type: 'stop', newestFirst: false }]);
 });

@@ -27,6 +27,36 @@ test('SQLite journal reads a record back with its data', t => {
   } finally { db.close(); }
 });
 
+test('entries and recent filter by kind in SQL, artifacts-only reads only rows with artifacts, last skips stop and command', t => {
+  const { filename } = state(t), db = openDatabase(filename), journal = sqliteJournalStore(db);
+  const one = { type: 'task' as const, key: 'MP-1' };
+  const stop = (at: string, text: string) => ({ at, scope: one, event_type: 'stop' as const, text, data: { text, agent: 'pi', session: 'p1' } });
+  try {
+    db.transaction(() => {
+      journal.append({ at: '2026-10-01T00:00:00Z', scope: one, event_type: 'note', text: 'n1', artifacts: ['a.md'] });
+      journal.append(stop('2026-10-02T00:00:00Z', 's1'));
+      journal.append({ at: '2026-10-03T00:00:00Z', scope: one, event_type: 'note', text: 'n2' });
+      journal.append(stop('2026-10-04T00:00:00Z', 's2'));
+      journal.append({ at: '2026-10-05T00:00:00Z', scope: one, event_type: 'command', text: 'c', data: { text: '/do MP-1', agent: 'pi', session: 'p1' } });
+      journal.append({ at: '2026-10-06T00:00:00Z', scope: one, event_type: 'decision', text: 'd',
+        data: { by: 'engineer', question: 'Q', options: [], chosen: 'A', session: 'p1', call: 'x#0' } });
+    }).immediate();
+    const texts = (rows: Iterable<unknown>) => [...rows].map(x => (x as { text: string }).text);
+    assert.deepEqual(texts(journal.entries(undefined, undefined, { type: 'stop' })), ['s1', 's2']);
+    assert.deepEqual(texts(journal.entries(undefined, undefined, { type: 'stop', newestFirst: true })), ['s2', 's1']);
+    assert.deepEqual(texts(journal.entries(undefined, undefined, { artifacts: true })), ['n1']);
+    assert.deepEqual([...journal.recent(undefined, undefined, undefined, 'note')].map(x => (x.raw as { text: string }).text), ['n2', 'n1']);
+    assert.deepEqual(journal.last(one, 3).map(e => e.text), ['n1', 'n2', 'd']);
+    assert.equal(journal.decisionRecorded('p1', 'x#0'), true);
+    assert.equal(journal.decisionRecorded('p1', 'x#1'), false);
+    assert.equal(journal.decisionRecorded('p2', 'x#0'), false);
+    const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT at FROM knowledge_journal
+      WHERE (? IS NULL OR substr(at,1,7) >= ?) AND (? IS NULL OR substr(at,1,7) <= ?) AND event_type = ? ORDER BY at DESC, id DESC`)
+      .all(null, null, null, null, 'stop') as { detail: string }[];
+    assert.ok(plan.some(row => row.detail.includes('knowledge_journal_kind')), JSON.stringify(plan));
+  } finally { db.close(); }
+});
+
 test('legacy import primitives retain duplicate source rows, reject changed replay, and never bless a replacement fingerprint', t => {
   const { filename } = state(t), db = openDatabase(filename), journal = sqliteJournalStore(db);
   const digest = 'a'.repeat(64);

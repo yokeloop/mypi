@@ -18,7 +18,7 @@ export type ScopeIndex = { resolve(scope: Scope): void; contains(filter: Scope, 
 
 export function frozenArtifacts(store: JournalStore): Set<string> {
   const result = new Set<string>();
-  for (const raw of store.entries()) for (const ref of entryValue(raw).artifacts ?? []) if (typeof ref === 'string') result.add(ref);
+  for (const raw of store.entries(undefined, undefined, { artifacts: true })) for (const ref of entryValue(raw).artifacts ?? []) if (typeof ref === 'string') result.add(ref);
   return result;
 }
 
@@ -39,7 +39,7 @@ export function createJournalBrowser(store: JournalBrowseStore, scopes: () => Sc
       const { from, to } = historyFilter(options);
       if (filter !== 'all') index.resolve(scopeValue(filter));
       function* rows() {
-        for (const { id, raw } of store.recent(options.before, options.from?.slice(0, 7), options.to?.slice(0, 7))) {
+        for (const { id, raw } of store.recent(options.before, options.from?.slice(0, 7), options.to?.slice(0, 7), options.type)) {
           const entry = entryValue(raw);
           index.resolve(entry.scope);
           const at = utc(entry.at);
@@ -68,20 +68,18 @@ export function createJournal(store: JournalStore, resolve: (scope: Scope) => vo
       if (filter !== 'all') index.resolve(scopeValue(filter));
       const { from, to } = historyFilter(options);
       const result: Entry[] = [];
-      for (const raw of store.entries(options.from?.slice(0, 7), options.to?.slice(0, 7))) {
+      const query = { ...(options.type === undefined ? {} : { type: options.type }), newestFirst: options.limit !== undefined };
+      for (const raw of store.entries(options.from?.slice(0, 7), options.to?.slice(0, 7), query)) {
         const entry = entryValue(raw);
         index.resolve(entry.scope);
         const at = utc(entry.at);
         if (at < from || at > to || (options.type && entry.event_type !== options.type)
           || (filter !== 'all' && !index.contains(filter, entry.scope))) continue;
         result.push(entry);
-        if (options.limit !== undefined && result.length > options.limit) {
-          result.sort((a, b) => utc(a.at) - utc(b.at));
-          result.shift();
-        }
+        if (options.limit !== undefined && result.length === options.limit) break;
       }
-      result.sort((a, b) => utc(a.at) - utc(b.at));
-      return options.limit === undefined ? result : result.slice(-options.limit);
+      if (options.limit !== undefined) result.reverse();
+      return result.sort((a, b) => utc(a.at) - utc(b.at));
     },
   };
 }
