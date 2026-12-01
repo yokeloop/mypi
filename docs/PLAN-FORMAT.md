@@ -58,3 +58,4 @@ What the engineer will see and check on the stand at the engineer's manual check
 - A plan handed to `/do` carries no open questions — `/plan` closes the forks with the engineer before the plan is written.
 - Complexity must trace back to the ticket's own requirements, never to speculation about the future.
 - Plans keep the principles of [Epics](PIPELINE.md#epics): nothing breaks what works, no complexity the request does not need.
+- The engineer can understand and judge the plan: Goal gives the context, a new term or mechanism is explained in plain words where it first appears, a step says why when the reason is not obvious. Questions to the engineer follow «How to ask when a question is needed» in `home/vision.md`.
