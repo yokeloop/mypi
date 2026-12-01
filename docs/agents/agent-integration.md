@@ -41,19 +41,22 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   one first; in the TUI it shows its own full-terminal screen (an overlay): the question
   keeps its line breaks and paragraphs, wraps by words to the screen width and scrolls
   with ←/→ and PgUp/PgDn when it does not fit; the options and the hint stay visible at
-  the bottom, the first option marked «(рекомендую)» and «Своё слово» last, which opens a
-  text input; outside the TUI it shows a select with the same options; it returns `{"answer","custom"}`,
-  `{"answer":null,"cancelled":true}` when Escape closes the select or the input (or the
-  input is empty), and an error result without asking when the session has no
+  the bottom, the first option marked «(рекомендую)», then «Не понимаю вопрос — поясни»,
+  and «Своё слово» last, which opens a text input; outside the TUI it shows a select with
+  the same options; it returns `{"answer","custom"}`, `{"answer":null,"explain":true}` for
+  «Не понимаю вопрос — поясни» (the agent asks the same decision again in plain words with
+  the same options), `{"answer":null,"cancelled":true}` when Escape closes the select or
+  the input (or the input is empty), and an error result without asking when the session has no
   interactive UI. While a question is open (the select or overlay and the «Своё слово»
   input) the tool emits `herdr:blocked` `{active:true,label:"mypi_ask"}` on the Pi
   extension event bus (`pi.events`) and `{active:false}` when the question ends, however
   it ends; Herdr's Pi extension shows the tab as blocked meanwhile. Without a UI nothing
   is emitted. After an answer (an option or «Своё слово»), in a session with a key, the
   extension runs `mypi journal add --kind decision --data <{by: engineer, question,
-  options, chosen, session}> -s <the key's scope>` and ignores its failure; a cancel
-  records nothing. On interactive input that starts with `/` or equals «принято» the
-  delivering `session prompt` call gets `--command <text>`, which journals a `command`.
+  options, chosen, session}> -s <the key's scope>` and ignores its failure; «Не понимаю
+  вопрос — поясни» and a cancel record nothing. On interactive input that starts with `/`
+  or equals «принято» the delivering `session prompt` call gets `--command <text>`, which
+  journals a `command`.
   On `agent_before_settle`, when the session has a file and a registered key and the
   turn has not been continued for it yet, the extension runs
   `mypi turn check --agent pi --file <that file> --key <key> --since <leaf entry id>`
@@ -160,7 +163,8 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   engineer's `AskUserQuestion` answers (`mypi turn end`, see
   [M1-CLI](../M1-CLI.md)); a blocked Stop journals nothing. The PostToolUse hook
   with the matcher `AskUserQuestion` runs `mypi turn decision --hook 2>/dev/null`
-  (10 s) and journals one `decision` per answered question with the full answer; the
+  (10 s) and journals one `decision` per answered question with the full answer, except
+  the answer «Не понимаю вопрос — поясни» (the Stop journal skips it too); the
   Stop journal skips a call it already recorded.
 - When the MCP tool list changes, update the allow list in the same change; a fast
   test compares them. Do not add `enableAllProjectMcpServers`,
