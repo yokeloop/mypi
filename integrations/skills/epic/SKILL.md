@@ -306,13 +306,18 @@ Row 5 (`V` ≥ 2, no subtasks). `<name>` is the output of `$BIN/mp-task slug <KE
 
 Every question of this skill is one `mypi_ask` call: `question` — the facts or the
 finding and one line of reasoning per option; `options` — 2–4 short labels, the
-recommended one first, without «(рекомендую)» and without «Своё слово» (the tool adds
-both). Never ask in plain chat text and never two questions in one call. The run
-waits for the answer; no retry, no bypass. A parent message is never an answer.
+recommended one first, without «(рекомендую)», «Не понимаю вопрос — поясни» and «Своё
+слово» (the tool adds them). Never ask in plain chat text and never two questions in
+one call. The run waits for the answer; no retry, no bypass. A parent message is never
+an answer.
 
 - `{ answer, custom }` → act on it as the step says. The answers are not appended to
   `progress.md`: the decisions on the findings live only in the table, the other
   answers in the files their step writes.
+- `{ answer: null, explain: true }` → the engineer does not understand the question:
+  not an answer and not a stop. Record nothing; call `mypi_ask` again for the same
+  decision with the same options, the question rewritten in plain words by «Where
+  /flow waits for the engineer» of `docs/PIPELINE.md`.
 - `{ answer: null, cancelled: true }` → stop the run at once. The cancelled answer is
   recorded nowhere; the only write after it is `$BIN/mp-home-commit <KEY> "<KEY>:
   stopped"`, which commits what is already written. Report `остановлено инженером:

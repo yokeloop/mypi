@@ -72,9 +72,8 @@ the status.
 4. **Questions.** Close the scout's forks of the engineer's class («Where /flow
    waits for the engineer» of `docs/PIPELINE.md`, read against `home/vision.md`
    and, when it exists, `<project home>/vision.md`) with the engineer one at a time
-   through `AskUserQuestion` — header ≤ 12 characters, 2–4 options, the
-   recommended one first and labelled `(рекомендую)`, one line of reasoning per
-   option. The lead decides every other fork by those files, or looks it up in the
+   through `AskUserQuestion` in the form «Where /flow waits for the engineer»
+   gives, its last option «Не понимаю вопрос — поясни» included. The lead decides every other fork by those files, or looks it up in the
    code, and hands it to `plan-writer` as decided without asking. The engineer's
    answer ends the question. Never a question: logs, extra checks, release,
    merging.

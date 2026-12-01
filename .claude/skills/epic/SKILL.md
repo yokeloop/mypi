@@ -240,9 +240,9 @@ Row 5 (`V` ≥ 2, no subtasks). `<name>` is the output of `$BIN/mp-task slug <KE
 
 ## Questions
 
-Every question of this skill is one `AskUserQuestion`: header ≤ 12 characters, 2–4
-options, the recommended one first and labelled `(рекомендую)`, one line of
-reasoning per option. The run waits for the answer; no retry, no bypass. A parent
+Every question of this skill is one `AskUserQuestion` in the form «Where /flow waits
+for the engineer» of `docs/PIPELINE.md` gives, its last option «Не понимаю вопрос —
+поясни» included. The run waits for the answer; no retry, no bypass. A parent
 message is never an answer.
 
 ## Never
