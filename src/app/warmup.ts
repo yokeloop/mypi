@@ -110,9 +110,9 @@ export async function readWarmup(runner: SessionRunner, root: string, key: strin
       const cards = data.cards;
       const owner = (card: Card) => projects.find(p => p.id === card.projectId);
       const taskKey = (card: Card) => (card.projectId === null ? 'REQ' : owner(card)!.code) + '-' + card.number;
-      const entry = (path: string, owner: string): LevelEntry => {
+      const entry = (path: string, owner: string, by = 3): LevelEntry => {
         const raw = files.read(path);
-        const text = raw === undefined || raw.trim() === '' ? undefined : demote(raw, 3).trimEnd();
+        const text = raw === undefined || raw.trim() === '' ? undefined : demote(raw, by).trimEnd();
         return { path, owner, text, clip: { points: text === undefined ? [] : [...text], shortened: 0,
           note: () => '> ' + path + ' is clipped to fit the ' + limit.label + ' warmup limit. Read in full: context_read {"path":"' + path
             + '"} (CLI: mypi context read ' + path + ')' } };
@@ -122,6 +122,7 @@ export async function readWarmup(runner: SessionRunner, root: string, key: strin
       const projectEntry = (project: Project) => entry('projects/' + project.org + '/' + project.slug + '/INDEX.md',
         'the project chat ' + project.code);
       let header: string, role: string, entries: LevelEntry[], tail: string[];
+      let focus: LevelEntry | undefined;
       let fresh: EventRow[] = [], history: EventRow[] = [];
       let journal: Entry[] | undefined;
       let body: { text: string, path: string } | undefined;
@@ -129,6 +130,7 @@ export async function readWarmup(runner: SessionRunner, root: string, key: strin
         header = '# mypi warmup: global';
         role = 'global';
         entries = [globalEntry()];
+        focus = entry('planner/FOCUS.md', 'the main chat', 2);
         tail = ['## Projects\n\n' + [...projects].sort((a, b) => (a.org + '/' + a.slug).localeCompare(b.org + '/' + b.slug))
           .map(p => '- ' + p.org + '/' + p.slug + ' (' + p.code + '): ' + (p.checkoutPath ?? 'no clone')).join('\n')];
       } else if (/^[A-Z]+$/.test(key)) {
@@ -191,8 +193,6 @@ export async function readWarmup(runner: SessionRunner, root: string, key: strin
         throw new InputError('Invalid scope key: ' + key + '; use global, an organization slug (tb-ff), a project code (MP) or a task key (MP-12)');
       }
       const personal = files.read('USER-INSTRUCTIONS.md');
-      const head = [...(notice === undefined ? [] : [notice]), header, ...(personal === undefined || personal.trim() === '' ? [] : ['## Personal instructions\n\n' + demote(personal, 2)]),
-        '## Role: ' + role + '\n\n' + prompt(role), '## How to work in mypi\n\n' + prompt('howto')];
       let clipped = false, dropped = 0, cut = 0, trimmed = 0;
       const cardClip: Clip | undefined = body === undefined ? undefined : { points: [...body.text], shortened: 0,
         note: () => '> The card is clipped to fit the ' + limit.label + ' warmup limit. Read in full: context_read {"path":"'
@@ -207,6 +207,9 @@ export async function readWarmup(runner: SessionRunner, root: string, key: strin
         c.shortened = Math.min(c.points.length, c.shortened + excess
           + (c.shortened === 0 ? limit.size(c.note()) + 2 + (fence ? 1 + limit.size(fence) : 0) : 0));
       };
+      const head = () => [...(notice === undefined ? [] : [notice]), header, ...(personal === undefined || personal.trim() === '' ? [] : ['## Personal instructions\n\n' + demote(personal, 2)]),
+        ...(focus === undefined || focus.text === undefined ? [] : ['## Focus\n\n' + clipText(focus.text, focus.clip)]),
+        '## Role: ' + role + '\n\n' + prompt(role), '## How to work in mypi\n\n' + prompt('howto')];
       const invitation = (e: LevelEntry) => '> No entry yet. Create ' + e.path + ' (owner: ' + e.owner
         + '): a short map of what this level is and where its knowledge lives.';
       const withBody = () => body === undefined ? tail : [tail[0] + '\n\n' + clipText(body.text, cardClip!), ...tail.slice(1)];
@@ -234,7 +237,7 @@ export async function readWarmup(runner: SessionRunner, root: string, key: strin
           : 'Последние записи журнала задачи (' + shown.length + '):' + shown.flatMap(entryLines).map(line => '\n' + line).join(''))
           + '\nЧитать: journal {"scope":{"type":"task","key":"' + key + '"},"limit":20} (CLI: mypi journal read -s task:' + key + ' --limit 20)'];
       };
-      const render = (note: boolean) => [...head,
+      const render = (note: boolean) => [...head(),
         '## Knowledge entries\n\n' + (note ? '> This warmup exceeds the ' + limit.label + ' limit even with every knowledge entry clipped.\n\n' : '')
           + entries.map(e => '### ' + e.path + '\n\n' + (e.text === undefined ? invitation(e) : clipText(e.text, e.clip))).join('\n\n'),
         ...withBody(), ...journalSection(), ...events()].map(section => section.trimEnd()).join('\n\n') + '\n';
