@@ -14,7 +14,7 @@ import { otherLiveSession } from '../../src/app/sessions.js';
 import { localSessionRunner } from '../../src/app/session-operations.js';
 import type { Entry } from '../../src/modules/knowledge/public.js';
 
-function fixture(t: TestContext, personal?: string) {
+function fixture(t: TestContext, personal?: string, focus?: string) {
   const { dir, filename } = state(t);
   const root = join(dir, 'home'), clone = join(dir, 'clone');
   mkdirSync(root); mkdirSync(clone);
@@ -23,6 +23,7 @@ function fixture(t: TestContext, personal?: string) {
     writeFileSync(join(root, path), text);
   };
   if (personal !== undefined) write('USER-INSTRUCTIONS.md', personal);
+  if (focus !== undefined) write('planner/FOCUS.md', focus);
   write('INDEX.md', '# Global entry\n\nThe main chat keeps this map.\n');
   write('projects/one/INDEX.md', '# Organization one\n\nOrganization rules: rules.md.\n');
   write('projects/one/project/INDEX.md', '# Project entry\n\nProject conventions by hand.\n\n```\n# not a heading\n```\n\nReleases only by RELEASE.md.\n');
@@ -71,7 +72,8 @@ const clipLine = (path: string, label: string) => '> ' + path + ' is clipped to 
   + path + '"} (CLI: mypi context read ' + path + ')';
 
 test('global, one, MP and MP-12 warmups match the golden files and read nothing but files and the DB', async t => {
-  const { dir, filename, root } = fixture(t, '# Personal instructions\n\n## Developer preferences\n\nPersonal rule: answer in English.\n');
+  const { dir, filename, root } = fixture(t, '# Personal instructions\n\n## Developer preferences\n\nPersonal rule: answer in English.\n',
+    '# Focus\n\nCurrent focus: ship the planner.\n');
   const before = readFileSync(filename);
   for (const key of ['global', 'one', 'MP', 'MP-12']) {
     const out = await readWarmup(localSessionRunner(filename), root, key);
@@ -79,6 +81,10 @@ test('global, one, MP and MP-12 warmups match the golden files and read nothing 
     assert(!out.includes('foreign entry') && !out.includes('## Memory'), key);
     assert.ok(out.includes('Knowledge in mypi is kept by progressive disclosure.'), key);
   }
+  rmSync(join(root, 'planner/FOCUS.md'));
+  const golden = readFileSync(new URL('../../../test/fixtures/warmup/global.md', import.meta.url), 'utf8');
+  assert.equal(normal(dir, await readWarmup(localSessionRunner(filename), root, 'global')),
+    golden.replace('## Focus\n\n### Focus\n\nCurrent focus: ship the planner.\n\n', ''));
   assert.deepEqual(readFileSync(filename), before);
   assert.equal(existsSync(join(root, '.git')), false);
   const started = await readWarmup(localSessionRunner(filename), root, 'MP-7');
@@ -137,12 +143,15 @@ test('scope priority: explicit over MYPI_SCOPE over global, and missing personal
   assert.equal(warmupScope(undefined, ''), 'global');
   assert.equal(warmupScope(undefined, undefined), 'global');
   assert.equal(warmupScope('', 'MP'), '');
-  const { filename, root } = fixture(t);
+  const { filename, root, write } = fixture(t);
   const task = await readWarmup(localSessionRunner(filename), root, warmupScope(undefined, 'MP-12'));
   const global = await readWarmup(localSessionRunner(filename), root, warmupScope(undefined, undefined));
   assert(task.startsWith('# mypi warmup: MP-12 (one/project)\n'));
   assert(global.startsWith('# mypi warmup: global\n'));
   assert(!task.includes('## Personal instructions') && !global.includes('## Personal instructions'));
+  assert(!global.includes('## Focus') && !task.includes('## Focus'));
+  write('planner/FOCUS.md', ' \n\t\n');
+  assert(!(await readWarmup(localSessionRunner(filename), root, 'global')).includes('## Focus'));
 });
 
 test('unknown keys, tasks without a project and projects without a clone fail with a clear message', async t => {
@@ -203,6 +212,19 @@ test('entries over 64 KiB clip the farthest entry first from its end, close an o
     assert(!out.includes('Project conventions by hand.'));
     assert(out.includes('## Open tasks'));
   }
+});
+
+test('a long focus is clipped after the knowledge entries with a context_read line naming planner/FOCUS.md', async t => {
+  const { filename, root } = fixture(t, undefined, big('Focus', 40));
+  const out = await readWarmup(localSessionRunner(filename), root, 'global', 5500);
+  assert(out.length <= 5500);
+  assert(out.includes('### INDEX.md\n\n' + clipLine('INDEX.md', '5500-character')));
+  assert(out.includes(line('Focus', 0)) && !out.includes(line('Focus', 39)));
+  assert(out.includes(clipLine('planner/FOCUS.md', '5500-character')));
+  assert(out.indexOf('## Focus') < out.indexOf('## Role: global'));
+  const full = await readWarmup(localSessionRunner(filename), root, 'global');
+  assert(full.includes(line('Focus', 39)));
+  assert(!full.includes('is clipped'));
 });
 
 test('a character budget clips entries by the same rules, counts characters as Claude Code does and names the budget', async t => {
