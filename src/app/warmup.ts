@@ -247,7 +247,7 @@ export async function readWarmup(runner: SessionRunner, root: string, key: strin
       while (journal !== undefined && trimmed < journal.length && over()) trimmed++;
       let out = render(false);
       while (limit.size(out) > limit.max) {
-        const next = entries.find(e => e.text !== undefined && e.clip.shortened < e.clip.points.length);
+        const next = [...entries, ...(focus === undefined ? [] : [focus])].find(e => e.text !== undefined && e.clip.shortened < e.clip.points.length);
         if (next !== undefined) shorten(next.clip, limit.size(out) - limit.max);
         else if (cut < fresh.length) cut++;
         else if (cardClip !== undefined && cardClip.shortened < cardClip.points.length) shorten(cardClip, limit.size(out) - limit.max);
