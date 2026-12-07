@@ -162,6 +162,7 @@ tasks; task only itself; all is explicit. Relations resolve through DB; relevant
 months are selected and filtered before the overall sort/limit.
 Warmup (`mypi warmup`, MCP `warmup`) prints a session's starting context as Markdown in
 a fixed order: personal instructions (`home/USER-INSTRUCTIONS.md`, omitted when absent),
+in the global scope only the focus (`home/planner/FOCUS.md` under `## Focus`, omitted when absent or whitespace-only; no invitation line),
 the scope's role (`integrations/prompts/global.md`, `org.md`, `project.md` or `task.md`), how to
 work in mypi (`integrations/prompts/howto.md`: a map of where to look, the write rules
 and the paragraph on keeping knowledge by progressive disclosure, including
@@ -198,8 +199,8 @@ list, the task card's key, title, status and context lines, worktree, the projec
 line, the task journal heading with its count and loader. Entries are clipped from their end,
 the farthest first (global, then organization, then project), each closing a fence the clip
 leaves open and ending with a line naming the `context_read` call (and its CLI command) that
-reads the entry in full; a fully clipped entry is only that line. If the parts that are never
-cut already exceed the limit, every entry, new event and the card are clipped, a note says
+reads the entry in full; a fully clipped entry is only that line. The global focus is clipped by the same rule, with its `context_read` line naming `planner/FOCUS.md`, after the knowledge entries: only once `INDEX.md` is fully clipped. If the parts that are never
+cut already exceed the limit, every entry, the focus, new event and the card are clipped, a note says
 so, and the output is printed above the limit. A project or organization warmup over the
 limit cuts in this order: the texts of the last reports to 280 characters, then the last
 reports one by one from the oldest — «Последние доклады» then ends with a line counting the
