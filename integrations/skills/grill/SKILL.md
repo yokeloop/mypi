@@ -5,9 +5,9 @@ description: Grill a plan in mypi — "/grill <plan or topic>" interviews the en
 
 # Grill
 
-## The loop — for every question
+## The loop — for every decision question
 
-Mandatory, in this order, for every question of the session:
+Mandatory, in this order, for every decision question about the plan:
 
 1. Ask exactly one decision question with the question tool (see «How to ask»).
 2. When the answer arrives, before anything else — before thinking about or asking the
@@ -16,13 +16,19 @@ Mandatory, in this order, for every question of the session:
    home with `git -C <engine root>/home push origin main`.
 3. Only then go to the next question.
 
-A question whose record is not committed and pushed is not finished. The closing summary
-lists the commits.
+A decision question whose record is not committed and pushed is not finished. The
+closing summary lists the commits.
+
+Two questions are not decision questions and are not recorded: «what to grill» when there
+are no arguments (see «Input») and «keep going or wrap up» near 15 questions (see «When
+to stop»).
 
 ## Input
 
 The arguments after the command are the plan, design or topic to grill. Without
-arguments, the first question asks what to grill.
+arguments, the first question asks what to grill: its options are candidate plans or
+topics from the level (its open tasks, recent plans), and the free answer covers the
+rest. This question is not recorded.
 
 ## Level files
 
@@ -140,7 +146,8 @@ Never write into a clone or the engine source.
 ## When to stop
 
 When a full pass down the decision tree surfaces no new open decisions. Around 15
-questions, ask with the same tool whether to keep going or wrap up.
+questions, ask with the same tool whether to keep going or wrap up. This question is not
+recorded.
 
 ## Closing summary
 
