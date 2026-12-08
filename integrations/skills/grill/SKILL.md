@@ -5,6 +5,20 @@ description: Grill a plan in mypi — "/grill <plan or topic>" interviews the en
 
 # Grill
 
+## The loop — for every question
+
+Mandatory, in this order, for every question of the session:
+
+1. Ask exactly one decision question with the question tool (see «How to ask»).
+2. When the answer arrives, before anything else — before thinking about or asking the
+   next question — record it: append it to the level's `decisions.md` (and `glossary.md`
+   or `adr/` when they apply, see «Record each answer»), call `context_write`, then push
+   home with `git -C <engine root>/home push origin main`.
+3. Only then go to the next question.
+
+A question whose record is not committed and pushed is not finished. The closing summary
+lists the commits.
+
 ## Input
 
 The arguments after the command are the plan, design or topic to grill. Without
@@ -56,21 +70,25 @@ Decide those yourself and collect them for the summary under «Принято б
 
 ## How to ask
 
-Each question is clear without the session's context: it carries its context, explains
-every term in plain words, says for each option what it leads to for the engineer, and
-gives one recommendation. One question, one decision; wait for the answer before moving
-on. The tool depends on the agent:
+Every question is a decision between options, never an open «why» or «what triggers
+this» question. Each question is clear without the session's context: it carries its
+context, explains every term in plain words, says for each option what it leads to for
+the engineer, and gives one recommendation. One question, one decision; wait for the
+answer before moving on.
 
-- Claude Code — `AskUserQuestion`: a header of at most 12 characters, 2–4 options, the
-  recommended one first, marked `(рекомендую)`, with a one-line rationale. A free-form
-  answer goes through «Other».
+Write the question, the header, the option labels and the rationales in the engineer's
+language — the language of their message and of the topic. The recommended option is
+always option 1. Never add an «Other» or «Другое» option yourself: the tool adds the free
+answer. The tool depends on the agent:
+
+- Claude Code — `AskUserQuestion`: a header of at most 12 characters, 2–4 options; the
+  label of option 1 ends with exactly `(рекомендую)`, and each option has a one-line
+  rationale. Claude Code adds the free answer itself.
 - Pi — `mypi_ask`: `question` and 2–4 `options`, the recommended one first, without
   «(рекомендую)» and without «Своё слово» (the tool adds them itself). The answer comes
   as `{answer, custom}`. If the question is cancelled (`cancelled`) or the tool returns an
   error (no interactive UI), stop asking, go to the summary and list the unasked questions
   in it.
-
-Ask in the engineer's language.
 
 ## During the session
 
@@ -103,7 +121,7 @@ partial cancellation is possible — which is right?"
 
 ## Record each answer
 
-Right after each answer. Don't batch these up — capture them as they happen.
+This is step 2 of the loop. Don't batch these up — capture them as they happen.
 
 - Append the engineer's answer verbatim as a line to the level's `decisions.md`:
   `- **<decision>** (<YYYY-MM-DD>, <task key or topic>): «<verbatim answer>»`, following
@@ -114,11 +132,10 @@ Right after each answer. Don't batch these up — capture them as they happen.
   [reference/ADR-FORMAT.md](reference/ADR-FORMAT.md), and its line in `decisions.md`
   ends with the link `— [ADR NNNN](adr/NNNN-<slug>.md)`.
 
-Edit the files with file tools. Then call `context_write` with exactly the changed paths,
-`INDEX.md` when a branch is new, and the message `grill: <level> — <short decision>`.
-After that run `git -C <engine root>/home push origin main`. If the push fails, the
-commit stays: tell the engineer, do not retry blindly, force nothing. Never write into a
-clone or the engine source.
+Edit the files with file tools. `context_write` gets exactly the changed paths,
+`INDEX.md` when a branch is new, and the message `grill: <level> — <short decision>`. If
+the push fails, the commit stays: tell the engineer, do not retry blindly, force nothing.
+Never write into a clone or the engine source.
 
 ## When to stop
 
