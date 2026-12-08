@@ -35,8 +35,9 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   open tasks in a project or task chat, the organization's projects and their open
   tasks in an organization chat, all projects and open tasks in the main chat; loaded through the CLI and reused for 15 s; none for flags or after
   --message), the /inbox command, which runs the inbox skill as /skill:inbox, the
-  /flow command, which runs the Pi-only flow skill as /skill:flow, and the /epic
-  command, which runs the Pi-only epic skill as /skill:epic. It registers the tool
+  /flow command, which runs the Pi-only flow skill as /skill:flow, the /epic
+  command, which runs the Pi-only epic skill as /skill:epic, and the /grill command,
+  which runs the shared grill skill as /skill:grill. It registers the tool
   `mypi_ask` (direct, run sequentially): `question` and 2–4 `options`, the recommended
   one first; in the TUI it shows its own full-terminal screen (an overlay): the question
   keeps its line breaks and paragraphs, wraps by words to the screen width and scrolls

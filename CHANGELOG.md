@@ -18,6 +18,7 @@ Upgrading: schema 17 (migrations 016 and 017), run `mypi db init` once after the
 - `mypi project relativize [--apply]` (MP-155): prints, and with `--apply` rewrites, the checkout and worktree paths stored absolute under this device's mypi root as `projects/<org>/<project>[--<task>]`.
 - Checks on macOS (MP-157): `pnpm test`, `pnpm verify` and `pnpm tui:check` run natively under `scripts/bounded.mjs` (time, polled memory and processes, `already running` lock, surviving-child audit, `Cost:` line) and `sandbox-exec` with `scripts/sandbox.sb`; weaker guarantees in `docs/TESTING.md` §6; CI also runs on macOS.
 - `## Focus` in the global warmup (MP-194): the text of `home/planner/FOCUS.md` right after the personal instructions; omitted when the file is absent or blank; clipped after the knowledge entries with a `context_read` line. Other scopes are unchanged.
+- `/grill` (MP-192): a shared skill for Claude Code and Pi that grills a plan one question at a time — only the open product decisions, the rest listed as decided without the engineer — and records each answer verbatim in the session level's `decisions.md`, terms in `glossary.md` and hard-to-reverse decisions in `adr/NNNN-<slug>.md` in home, committed and pushed at once; it never writes into a clone. Pi also gets the `/grill` command.
 
 ### Changed
 
