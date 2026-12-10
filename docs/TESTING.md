@@ -317,7 +317,7 @@ cache rule alone, 54 s with the `tools/git` link as well (memory peak 0.6–0.73
 the budget is that measurement plus about 30 %. Such a `verify` is evidence for done; on Linux
 everything stays as above, the reference budget measurements are taken on Linux, and CI checks
 both OSes. `tui:check` and the
-CI build on macOS run under their own locks `mypi-tui-check` and `mypi-ci-build`.
+CI build on macOS run under their own locks `mypi-tui-check` and `mypi-ci-build`. Scripts the macOS sandbox runs must not use here-strings or here-docs: `/bin/bash` 3.2 writes their temp file to `/tmp`, ignoring `TMPDIR`, and the profile denies that write; pass data through a pipe.
 
 CI runs ordinary `pull_request` verification using the proposed revision's locked
 dependencies and scripts. Package, lockfile and script changes do not require a
