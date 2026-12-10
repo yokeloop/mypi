@@ -46,6 +46,7 @@ Upgrading: schema 18 (migrations 016, 017 and 018), run `mypi db init` once afte
 - `mypi_ask` in Pi (MP-167): the question keeps its line breaks and paragraphs, and on a small screen the options and hint stay visible while the question scrolls.
 - `mypi_ask` in Pi (MP-169): while a question waits for the engineer, the tool emits `herdr:blocked` on `pi.events`, so Herdr shows the tab as blocked with the label `mypi_ask` instead of working.
 - `mp-home-commit` no longer fails on a home push rejected because another machine pushed first (MP-196): it merges `origin/main` and pushes again, at most 3 merges, and reports `"merged"`; on a conflict it aborts the merge and exits 1 with `{"error":"merge conflict","files":[…]}`, home unchanged.
+- `mp-home-commit` works under the macOS test sandbox (MP-198): it passes the project JSON to `python3` through a pipe instead of a here-string, which `/bin/bash` 3.2 writes to `/tmp`; the three `home-commit` boundary tests pass on macOS again.
 
 ## [0.12.0] - 2026-11-11
 
