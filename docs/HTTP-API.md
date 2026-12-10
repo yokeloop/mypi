@@ -395,7 +395,9 @@ how `server.json` is read. The session model is in
   absolute records are rewritten by `mypi project relativize --apply` on the device that
   recorded them.
 - Rule: push `home` changes right after each commit; after switching to another device,
-  `git pull` in `home` and in the task's clone or worktree before working.
+  `git pull --no-rebase origin main` in `home` (the «Home» rule of `AGENTS.md`: merge
+  without asking, ask only on a conflict) and `git pull` in the task's clone or worktree
+  before working.
 
 ### One scope on several devices
 

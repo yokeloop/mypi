@@ -58,13 +58,13 @@ Without -s, notes are global.
 Capture creates a separate immutable inbox/*.md original, not a SQL copy; no BOM/CRLF
 stripping. It does not replace a task card or authorize execution. Notes never
 silently overwrite another note with the same topic. `warmup` prints
-Markdown, not JSON: personal instructions, role, how to work in mypi, the knowledge entries of the level and its parents, then
+Markdown, not JSON: personal instructions, the focus `planner/FOCUS.md` (global, omitted when absent), role, how to work in mypi, the knowledge entries of the level and its parents, then
 the project list (global), the organization's projects with their open tasks by status (organization),
 open tasks and a journal line with the count of the project's and its tasks' entries and the newest date (project), or task card, worktree and the task's last five journal entries (task); both name the `journal read` command that reads more.
 Without -s it uses the session's registered key, else MYPI_SCOPE, else global. Unknown keys, REQ tasks without a project
 and projects without a clone exit 1 with a JSON error. Over
 64 KiB the farthest entry is clipped first from its end with a line naming `context_read`
-and, in parentheses, `context read <path>`; reports left out are counted with the
+and, in parentheses, `context read <path>`; the global focus is clipped after the entries, by the same rule; reports left out are counted with the
 `events` call and `event list`. `--max-chars n` (1–21845) applies the same cut at n characters instead; the Claude Code hook uses 9500. `journal read` global remains global-only.
 `event list` prints the same rows as MCP `events`, newest first, and never marks them delivered.
 Task cards from task show and task list include worktreePath (null until a worktree is

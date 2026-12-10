@@ -47,7 +47,9 @@ flow is the project's branch and merge settings (`flow.json`, `mp-task flow`).
   `plan-v<N>.md`, `*-final.md` and `addendum.md` files of earlier tasks remain
   history and are no longer created. After every write:
   `scripts/pipeline/mp-home-commit <KEY|CODE> "<message>"` (the `requests`, `tasks`,
-  `flows` and `batches` folders of that project).
+  `flows` and `batches` folders of that project). On a rejected push it merges
+  `origin/main` (`git pull --no-rebase`) and pushes again (`"merged":true` in its JSON); on a
+  merge conflict it aborts the merge and exits 1 with the files.
 - Flow score: `<project home>/flows/<name>.md`. The
   `batches/` scores of the former `/batch` stay as history.
 - Derive: the general plan is the derive artifact a task card links, if any (the v2
@@ -263,7 +265,8 @@ so:
 - `scripts/pipeline/mp-worktree` — its single mode delegates to `mypi task worktree`;
   it stays for the flow mode, the dirty check and `pnpm install`.
 - `scripts/pipeline/mp-home-commit` has no planned replacement: `context commit`
-  commits locally only and publication goes through `backup --publish`.
+  commits locally only and publication goes through `backup --publish`. It merges
+  `origin/main` on a rejected push, as the «Home» rule of `AGENTS.md` asks.
 
 ## Roles
 

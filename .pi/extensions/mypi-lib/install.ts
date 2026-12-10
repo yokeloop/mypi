@@ -331,6 +331,12 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
       pi.sendUserMessage(('/skill:epic ' + args.trim()).trim(), { expandPromptTemplates: true });
     },
   });
+  pi.registerCommand('grill', {
+    description: 'Grill a plan one question at a time and record the decisions in the knowledge tree: /grill <plan or topic>',
+    handler: async args => {
+      pi.sendUserMessage(('/skill:grill ' + args.trim()).trim(), { expandPromptTemplates: true });
+    },
+  });
   registerAsk(pi, async d => {
     if (key === undefined || registered === undefined) return;
     await pi.exec('node', [cli, 'journal', 'add', '--kind', 'decision', '--data', JSON.stringify({ by: 'engineer', question: d.question, options: d.options,
