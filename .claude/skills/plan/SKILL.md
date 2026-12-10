@@ -69,11 +69,12 @@ the status.
    sources, assumptions and forks with recommendations. «Not solvable with what
    is given» → set status `blocked` with the reason, report what is missing, stop.
 
-4. **Questions.** Close the scout's forks with the engineer one
-   at a time through `AskUserQuestion` — header ≤ 12 characters, 2–4 options,
-   the recommended one first and labelled `(рекомендую)`, one line of reasoning
-   per option. Only forks whose answer changes the implementation; everything
-   else is looked up in the code or recorded as an assumption. The engineer's
+4. **Questions.** Close the scout's forks of the engineer's class («Where /flow
+   waits for the engineer» of `docs/PIPELINE.md`, read against `home/vision.md`
+   and, when it exists, `<project home>/vision.md`) with the engineer one at a time
+   through `AskUserQuestion` in the form «Where /flow waits for the engineer»
+   gives, its last option «Не понимаю вопрос — поясни» included. The lead decides every other fork by those files, or looks it up in the
+   code, and hands it to `plan-writer` as decided without asking. The engineer's
    answer ends the question. Never a question: logs, extra checks, release,
    merging.
 

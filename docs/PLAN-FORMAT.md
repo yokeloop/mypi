@@ -24,7 +24,7 @@ An ordered list of code changes. Each step:
 - says what changes — specific enough that the executor asks nothing: where prose would be ambiguous, the exact identifier; a code fragment only where words cannot carry the shape;
 - says how to prove it done: the project's own check (test, typecheck, build) or an observable fact. When the repository has a test suite and the step changes behavior, the check is a test — named, existing or new, and only where the suite already reaches that layer; a layer without coverage gets an observable fact instead, and building test infrastructure is never part of a ticket unless the ticket is about it.
 
-Order by what unblocks what. A step is small enough to build and check alone, big enough to move the ticket. A step that mirrors an existing source («same as X») names that source's exact file — the executor copies against it and the reviewer compares against it; «same as X» without X's path is a gap.
+Order by what unblocks what. When the ticket's outcome rests on a hypothesis not yet checked (does X start, does Y accept Z), the first step checks it in the cheapest way, before the bulk of the work. A step is small enough to build and check alone, big enough to move the ticket. A step that mirrors an existing source («same as X») names that source's exact file — the executor copies against it and the reviewer compares against it; «same as X» without X's path is a gap.
 
 When the ticket changes documentation or a level's map (its entry `INDEX.md` in home), name that in a step: which document or entry changes and how.
 
@@ -57,3 +57,5 @@ What the engineer will see and check on the stand at the engineer's manual check
 - No alternatives anywhere in the text: options live in the interview; the plan names one way.
 - A plan handed to `/do` carries no open questions — `/plan` closes the forks with the engineer before the plan is written.
 - Complexity must trace back to the ticket's own requirements, never to speculation about the future.
+- Plans keep the principles of [Epics](PIPELINE.md#epics): nothing breaks what works, no complexity the request does not need.
+- The engineer can understand and judge the plan: Goal gives the context, a new term or mechanism is explained in plain words where it first appears, a step says why when the reason is not obvious. Questions to the engineer follow «How to ask when a question is needed» in `home/vision.md`.

@@ -10,7 +10,7 @@ import { createApp } from '../../src/app/create-app.js';
 import { openDatabase } from '../../src/infrastructure/database/database.js';
 import { localSessionRunner } from '../../src/app/session-operations.js';
 import { turnCheck } from '../../src/app/events.js';
-import { piTurnActions } from '../../src/infrastructure/transcript/pi-turn.js';
+import { piTurnActions, piTurnJournal } from '../../src/infrastructure/transcript/pi-turn.js';
 
 function turn(t: TestContext) {
   const { dir, filename } = state(t);
@@ -97,4 +97,19 @@ test('the pi turn check gives the reason with the task folder of its key, nothin
   assert.ok(reason!.includes(tmp + '/notes.md'));
   assert.deepEqual(await turnCheck(runner, check('saved-source'), home), {});
   await assert.rejects(turnCheck(runner, check('saved-source'), home, () => { throw new Error('broken'); }), /broken/);
+});
+
+test('pi turn journal gives the full last reply and derive URLs after the since entry', t => {
+  const { dir, home, session } = turn(t);
+  const path = session('journal');
+  const journal = piTurnJournal(path, 'e2')!;
+  assert.equal(journal.stop, 'ж'.repeat(40000) + '\ntail');
+  assert.deepEqual(journal.published, [{ url: 'https://derive.test/a/2', title: 'Plan' }]);
+  assert.deepEqual(journal.actions, [
+    { kind: 'publish', content: '# Plan\n', title: 'Plan' },
+    { kind: 'publish', title: 'Failed' },
+    { kind: 'write', path: home + '/projects/one/project/tasks/MP-12-scoped-warmup/plan.md', cwd: '/work', content: '# Plan\n' }]);
+  assert.equal(piTurnJournal(path, 'e9')!.stop, '');
+  assert.equal(piTurnJournal(path, 'missing'), undefined);
+  assert.equal(piTurnJournal(join(dir, 'missing.jsonl')), undefined);
 });

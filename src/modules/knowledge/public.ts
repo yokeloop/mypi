@@ -2,14 +2,18 @@ import type { Scope } from '../../shared/scope.js';
 import { scopeValue } from '../../shared/scope.js';
 import { InputError } from '../../shared/errors.js';
 import { entryValue, utc, EVENT_TYPES } from './model.js';
-import type { ArtifactRef, Entry, EventType } from './model.js';
+import type { ArtifactRef, Entry, EventType, RecordKind } from './model.js';
+import { recordData, recordText } from './records.js';
+import { redactData } from './redact.js';
 import type { JournalBrowseStore, JournalStore } from './ports.js';
 export type { JournalSummaryStore } from './ports.js';
 import { matchesQuery, takePage } from '../../shared/page.js';
 import type { Page } from '../../shared/page.js';
 export { createNotes } from './notes.js';
-export type { ArtifactRef, Entry, EventType } from './model.js';
-export { EVENT_TYPES } from './model.js';
+export type { ArtifactRef, Entry, EventType, RecordKind } from './model.js';
+export { EVENT_TYPES, RECORD_KINDS } from './model.js';
+export { recordData, recordText } from './records.js';
+export { redact, redactData } from './redact.js';
 export { artifactRefPath } from './model.js';
 export { sqliteJournalStore } from './adapters/sqlite-journal.js';
 export type { FileFingerprint, JournalImport } from './adapters/sqlite-journal.js';
@@ -18,7 +22,7 @@ export type ScopeIndex = { resolve(scope: Scope): void; contains(filter: Scope, 
 
 export function frozenArtifacts(store: JournalStore): Set<string> {
   const result = new Set<string>();
-  for (const raw of store.entries()) for (const ref of entryValue(raw).artifacts ?? []) if (typeof ref === 'string') result.add(ref);
+  for (const raw of store.entries(undefined, undefined, { artifacts: true })) for (const ref of entryValue(raw).artifacts ?? []) if (typeof ref === 'string') result.add(ref);
   return result;
 }
 
@@ -39,7 +43,7 @@ export function createJournalBrowser(store: JournalBrowseStore, scopes: () => Sc
       const { from, to } = historyFilter(options);
       if (filter !== 'all') index.resolve(scopeValue(filter));
       function* rows() {
-        for (const { id, raw } of store.recent(options.before, options.from?.slice(0, 7), options.to?.slice(0, 7))) {
+        for (const { id, raw } of store.recent(options.before, options.from?.slice(0, 7), options.to?.slice(0, 7), options.type)) {
           const entry = entryValue(raw);
           index.resolve(entry.scope);
           const at = utc(entry.at);
@@ -62,26 +66,32 @@ export function createJournal(store: JournalStore, resolve: (scope: Scope) => vo
       resolve(entry.scope);
       return entry;
     },
+    recordKind(scope: Scope, kind: RecordKind, data: unknown): Entry {
+      const valid = recordData(kind, redactData(data));
+      const commit = kind === 'artifact' && typeof valid['commit'] === 'string' ? valid['commit'] : undefined;
+      const entry = entryValue({ at: clock(), scope, event_type: kind, text: recordText(kind, valid), data: valid,
+        ...(commit === undefined ? {} : { artifacts: [{ path: valid['path'], commit }] }) });
+      resolve(entry.scope);
+      return entry;
+    },
     append(entry: Entry) { const valid = entryValue(entry); resolve(valid.scope); return store.append(valid); },
     read(filter: Scope | 'all', options: { from?: string; to?: string; type?: EventType; limit?: number } = {}): Entry[] {
       const index = scopes();
       if (filter !== 'all') index.resolve(scopeValue(filter));
       const { from, to } = historyFilter(options);
       const result: Entry[] = [];
-      for (const raw of store.entries(options.from?.slice(0, 7), options.to?.slice(0, 7))) {
+      const query = { ...(options.type === undefined ? {} : { type: options.type }), newestFirst: options.limit !== undefined };
+      for (const raw of store.entries(options.from?.slice(0, 7), options.to?.slice(0, 7), query)) {
         const entry = entryValue(raw);
         index.resolve(entry.scope);
         const at = utc(entry.at);
         if (at < from || at > to || (options.type && entry.event_type !== options.type)
           || (filter !== 'all' && !index.contains(filter, entry.scope))) continue;
         result.push(entry);
-        if (options.limit !== undefined && result.length > options.limit) {
-          result.sort((a, b) => utc(a.at) - utc(b.at));
-          result.shift();
-        }
+        if (options.limit !== undefined && result.length === options.limit) break;
       }
-      result.sort((a, b) => utc(a.at) - utc(b.at));
-      return options.limit === undefined ? result : result.slice(-options.limit);
+      if (options.limit !== undefined) result.reverse();
+      return result.sort((a, b) => utc(a.at) - utc(b.at));
     },
   };
 }

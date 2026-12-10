@@ -127,7 +127,7 @@ Query details:
 - `delivered` is `true` or `false`; `kind` one of `turn_end`, `waiting`, `milestone`,
   `message`; the journal's `type` one of `note`, `task_created`, `status_changed`,
   `title_changed`, `worktree_created`, `session_opened`, `message_sent`,
-  `clone_prepared`; its `from`/`to` are UTC timestamps; its `scope` is a scope reference as in the CLI's
+  `clone_prepared`, `decision`, `command`, `stop`, `artifact`, `milestone`; its `from`/`to` are UTC timestamps; its `scope` is a scope reference as in the CLI's
   `journal -s`: `global`, an org slug, `org/project`, or `type:key` such as
   `project:FX`, `task:FX-1` or `org:fx`; all scopes by default. A bare `FX` or
   `FX-1` is refused.
@@ -153,11 +153,12 @@ refused:
 Response shapes:
 
 - `project`: `{ code, org, slug, identity, repository, checkoutPath }`
-- `flow`: `{ project, code, source, integration, taskBranch, prTarget, mergeMethod, release }`
+- `flow`: `{ project, code, source, integration, taskBranch, prTarget, mergeMethod, release, questionCheckThreshold }`
 - `task`: `{ key, project, number, title, parent, status, isTerminal, contextDir, worktreePath, createdAt, updatedAt }`
   (`parent` is the key of the parent task or `null`)
 - `event`: `{ id, from, to, kind, text, createdAt, deliveredAt }`
-- `journal`: `{ id, at, scope: { type, key? }, type, text, artifacts: [{ path, commit }] }`
+- `journal`: `{ id, at, scope: { type, key? }, type, text, artifacts: [{ path, commit }], data }` (`data` is the
+  record's object for `decision`, `command`, `stop`, `artifact` and `milestone`, else `null`)
   (`commit` is `null` for historical path-only artifacts)
 - `session`: `{ key, session: { agent, nativeId, state } | null, sessions: [{ agent, nativeId, device, activeAt, state }], children: session[] }`
   (`session` is the active session of the key, where the engineer wrote last; `sessions` lists every session of
@@ -174,8 +175,8 @@ Reading events never marks them delivered; `/inbox` and the warmup work as befor
   `project_remove`, `org_remove`, `status_list`, `status_add`, `status_rename`,
   `status_terminal`, `status_remove`, `task_list`, `task_show`, `journal_read`,
   `event_list`, `task_create`, `task_status`, `task_title`, `task_parent`, `task_touch`,
-  `task_progress`, `journal_add`, `context_guard`, `context_base`, `session_key`,
-  `session_save`, `session_forget_rows`, `session_activate`, `events_claim`,
+  `task_progress`, `journal_add`, `journal_record`, `context_guard`, `context_base`, `session_key`,
+  `session_save`, `session_forget_rows`, `session_activate`, `journal_turn`, `events_claim`,
   `events_settle`, `event_create`, `inbox_take`, `message_create`, `warmup_data`,
   `events_mark`, `open_snapshot`, `parent_check`, `session_open`, `worktree_record`,
   `checkout_record`, `archive_offset`, `archive_record`, `archive_status`, `archive_search`,
@@ -185,7 +186,8 @@ Reading events never marks them delivered; `/inbox` and the warmup work as befor
   `source` and no `adoptSource`: the device writes `source.md`), `task_status` (`session`
   is only `{agent, nativeId}`; the server finds the caller by that session, else
   `envScope`) and `task_progress` (`artifacts` are paths relative to the task folder plus
-  the home `commit`); `context_guard` `{paths?}` answers `{frozen, fingerprints}` and
+  the home `commit`); `journal_record` `{scope, kind, data}` writes one record kind with
+  secrets redacted and answers `{saved}`; `context_guard` `{paths?}` answers `{frozen, fingerprints}` and
   `context_base` `{scope} | {project}` answers `{path}` for the device's own home writes.
   The session and event operations have no command of the same name; they take the
   inputs of `SessionOperations` in `src/app/session-operations.ts` (`agent` and
@@ -193,7 +195,13 @@ Reading events never marks them delivered; `/inbox` and the warmup work as befor
   `session_key` `{agent, nativeId}`; `session_save` `{agent, nativeId, device,
   candidateKey, fork, envScope?, otherLive, own}` (`candidateKey` may be `null`;
   `otherLive` and `own` are `{agent, nativeId, key}` lists from the device registry); `session_forget_rows`
-  `{key}`; `session_activate` `{agent, nativeId, claim}`; `events_claim` `{key, live,
+  `{key}`; `session_activate` `{agent, nativeId, claim, command?}` (`command` adds a
+  `command` record in the session key's scope; a `command` the record rejects is not
+  saved and does not stop the activation); `journal_turn` `{agent, nativeId, entries}`
+  (at most 200 `{kind: decision|stop|artifact, data}`; answers `{key, saved, rejected}`,
+  `rejected` being a list of `{index, error}` for the entries the record refused, while
+  the valid entries are still written; it writes nothing for a session without a key
+  and skips a `decision` whose `session` and `call` are already recorded); `events_claim` `{key, live,
   messagesOnly?}` (`live` is a list of identities); `events_settle` `{sessionId, acked,
   released}`; `event_create` `{from, kind, message, to?}` (`kind` is `turn_end` or
   `waiting`); `inbox_take` `{key, caller}`; `message_create` `{from, to, message}`;

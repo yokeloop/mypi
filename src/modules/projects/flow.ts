@@ -8,11 +8,13 @@ export interface ProjectFlow {
   prTarget?: string;
   mergeMethod?: MergeMethod;
   release?: string;
+  questionCheckThreshold?: number;
 }
 
 export const DEFAULT_TASK_BRANCH = 'task/{KEY}-{slug}';
+export const DEFAULT_QUESTION_CHECK_THRESHOLD = 0.7;
 
-const fields = ['integration', 'taskBranch', 'prTarget', 'mergeMethod', 'release'];
+const fields = ['integration', 'taskBranch', 'prTarget', 'mergeMethod', 'release', 'questionCheckThreshold'];
 const mergeMethods: readonly string[] = ['merge', 'squash', 'rebase'];
 
 export function validBranchName(name: string): boolean {
@@ -69,6 +71,13 @@ export function parseFlow(text: string, file: string): ProjectFlow {
       throw fail('release must be an https URL or a path relative to the project\'s clone');
     }
     flow.release = release;
+  }
+  if (Object.hasOwn(input, 'questionCheckThreshold')) {
+    const threshold = input.questionCheckThreshold;
+    if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold < 0 || threshold > 1) {
+      throw fail('questionCheckThreshold must be a number from 0 to 1');
+    }
+    flow.questionCheckThreshold = threshold;
   }
   return flow;
 }

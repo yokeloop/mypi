@@ -89,6 +89,10 @@ export function contextGit(root: string, published: () => ReadonlySet<string> = 
       ensureAttributes();
     },
     head(): string | undefined { return git(['rev-parse', '--verify', '--quiet', 'HEAD'], true).trim() || undefined; },
+    committed(path: string): string | undefined {
+      if (!probe(['ls-files', '--error-unmatch', '--', path]) || git(['status', '--porcelain=v1', '--', path]) !== '') return undefined;
+      return git(['rev-parse', '--verify', '--quiet', 'HEAD'], true).trim() || undefined;
+    },
     cleanAll() {
       check(['INDEX.md']);
       for (const path of git(['ls-files', '-z']).split('\0').filter(Boolean)) {

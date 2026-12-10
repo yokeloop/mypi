@@ -60,6 +60,12 @@ function clip(text: string): string {
   return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
+function scopeReference(key: string): string {
+  if (/^[A-Z]+-[1-9][0-9]*$/.test(key)) return 'task:' + key;
+  if (/^[A-Z]+$/.test(key)) return 'project:' + key;
+  return key === 'global' ? 'global' : 'org:' + key;
+}
+
 export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runtime: string | undefined, pid = process.pid,
   runCli: RunCli = unavailable, now: () => number = Date.now): void {
   const server = join(root, 'dist/src/mcp/main.js');
@@ -189,7 +195,9 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
       const result = await pi.exec('node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', id, '--no-deliver'], { cwd: root, timeout: 2000 });
       if (result.code === 0 && result.killed !== true && result.stdout.startsWith('[mypi: ')) line = result.stdout.trimEnd();
     } catch { line = ''; }
-    void pi.exec('node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', id], { cwd: root, timeout: 5000 }).catch(() => undefined);
+    const typed = event.text.trim();
+    const command = typed.startsWith('/') || typed.toLowerCase() === 'принято' ? ['--command', event.text] : [];
+    void pi.exec('node', [cli, 'session', 'prompt', '--agent', 'pi', '--native-id', id, ...command], { cwd: root, timeout: 5000 }).catch(() => undefined);
     if (line === '') return { action: 'continue' };
     const text = event.text.startsWith('/') ? event.text + '\n\n' + line : line + '\n\n' + event.text;
     return { action: 'transform', text, ...(event.images === undefined ? {} : { images: event.images }) };
@@ -223,6 +231,7 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
   });
   pi.on('agent_settled', async (_event, ctx) => {
     reminded = false;
+    const from = since;
     since = ctx.sessionManager.getLeafId() ?? undefined;
     const report = parentTurn, reply = last, to = parentFrom;
     parentTurn = false;
@@ -232,6 +241,8 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
       '--message=' + clip(reply)], { cwd: root, timeout: 5000 })
       .catch(() => undefined);
     const file = ctx.sessionManager.getSessionFile();
+    if (key !== undefined && registered !== undefined && file) await pi.exec('node', [cli, 'turn', 'record', '--agent', 'pi', '--native-id', registered,
+      '--file', file, ...(from === undefined ? [] : ['--since', from])], { cwd: root, timeout: 5000 }).catch(() => undefined);
     if (file) await pi.exec('node', [cli, 'archive', 'capture', '--agent', 'pi', '--file', file], { cwd: root, timeout: 5000 })
       .catch(() => undefined);
   });
@@ -326,5 +337,20 @@ export function install(pi: ExtensionAPI, root: string, serve: ServeEvents, runt
       pi.sendUserMessage(('/skill:grill ' + args.trim()).trim(), { expandPromptTemplates: true });
     },
   });
-  registerAsk(pi);
+  registerAsk(pi, async d => {
+    if (key === undefined || registered === undefined) return;
+    await pi.exec('node', [cli, 'journal', 'add', '--kind', 'decision', '--data', JSON.stringify({ by: 'engineer', question: d.question, options: d.options,
+      chosen: d.answer, session: registered }), '-s', scopeReference(key)], { cwd: root, timeout: 5000 });
+  }, ({ toolCallId, question, options, file }) => {
+    if (registered === undefined) return undefined;
+    const id = registered;
+    return (async () => {
+      const result = await pi.exec('node', [cli, 'ask', 'check', '--agent', 'pi', '--native-id', id, '--call', toolCallId, '--question', question,
+        '--options', JSON.stringify(options), ...(file ? ['--file', file] : [])], { cwd: root, timeout: 20000 });
+      if (result.code !== 0 || result.killed) return undefined;
+      const verdict = JSON.parse(result.stdout) as { ask?: unknown; chosen?: unknown; reason?: unknown };
+      return verdict.ask === false && typeof verdict.chosen === 'string' && typeof verdict.reason === 'string'
+        ? { chosen: verdict.chosen, reason: verdict.reason } : undefined;
+    })();
+  });
 }

@@ -39,11 +39,11 @@ The main chat administers project clones, only on the user's request:
 
 ## Project flow
 
-- A registered project may have a machine-readable flow in `home/projects/<org>/<project>/flow.json`. Fields, all optional: `integration` (the branch tasks start from), `taskBranch` (template with `{KEY}` and optionally `{slug}`), `prTarget` (the branch PRs go into), `mergeMethod` (`merge`, `squash` or `rebase`), `release` (an https URL or a path relative to the project's clone naming the release procedure; it is only shown, never run, except by the Pi `/flow` after the engineer's answer «Одобрить» (`docs/PIPELINE.md`, «Approval semantics»)). There are no presets and no other fields.
+- A registered project may have a machine-readable flow in `home/projects/<org>/<project>/flow.json`. Fields, all optional: `integration` (the branch tasks start from), `taskBranch` (template with `{KEY}` and optionally `{slug}`), `prTarget` (the branch PRs go into), `mergeMethod` (`merge`, `squash` or `rebase`), `release` (an https URL or a path relative to the project's clone naming the release procedure; it is only shown, never run, except by the Pi `/flow` after the engineer's answer «Одобрить» (`docs/PIPELINE.md`, «Approval semantics»)), `questionCheckThreshold` (the question check's threshold, a number from 0 to 1, default 0.7; 1 turns the check off for the project; `docs/M1-CLI.md`, «ask check»). There are no presets and no other fields.
 - Defaults without the file or a field: `integration` `origin/HEAD` of the base clone, else `main`; `taskBranch` `task/{KEY}-{slug}`; `prTarget` the integration branch; `mergeMethod` `merge`; no release procedure.
 - Validation: branch names follow `git check-ref-format --branch`; the template must contain `{KEY}`, use no other placeholders and give a valid branch name. An invalid file makes `task worktree`, `project flow` and the pipeline refuse with the file and the field; the warmup shows `Flow: invalid — …`.
 - Example (gitflow): `{"integration":"develop","taskBranch":"feature/{KEY}-{slug}","prTarget":"develop","release":"docs/RELEASE.md"}`.
-- Edit the file by hand in home on the user's request and commit it by the home rules; there is no write command. Check it with `mypi project flow <CODE>` (MCP `projects` action `flow`).
+- Set `questionCheckThreshold` on the user's request with `mypi project flow <CODE> --question-check-threshold N` (MCP `projects` action `flow` with `questionCheckThreshold`): it writes that one field and commits home; push home by the home rules. Edit the other fields by hand in home on the user's request and commit them by the home rules; there is no write command for them. Check the flow with `mypi project flow <CODE>` (MCP `projects` action `flow`).
 
 ## Verify and report
 

@@ -42,6 +42,7 @@ test('remote tools reuse local definitions, translate like the local server and 
     ['projects', { action: 'flow', project: 'MP' }],
     ['task_create', { project: 'one/project', title: 'Задача', status: 'new', slug: 'task', source: { text: 'текст' } }],
     ['note', { kind: 'journal', scope: g, text: 'итог' }],
+    ['note', { kind: 'record', scope: g, type: 'decision', data: { by: 'lead', question: 'q', options: [], chosen: 'c' } }],
   ];
   for (const [name, args] of rows) assert.deepEqual(remoteToolCommand(name, args, writer, '/run/u'), toolCommand(name, args), name);
   assert.deepEqual(remoteToolCommand('task_update', { key: 'MP-1', status: 'done', reason: 'ok', progress: 'p' }, projectWriter, undefined), [
@@ -67,6 +68,7 @@ test('remote schemas refuse file inputs, local-only fields and foreign actions',
     ['note', { kind: 'note', scope: g, title: 't', body: { text: 'b' } }],
     ['note', { kind: 'error', project: 'one/project', text: 't' }],
     ['note', { kind: 'capture', source: { text: 't' } }],
+    ['note', { kind: 'record', scope: g, type: 'stop', text: 't', data: {} }],
     ['projects', { action: 'add', identity: 'a/b', code: 'AB', repository: 'file:///nonexistent/a/b.git' }],
     ['projects', { action: 'update', identity: 'a/b', repository: 'local', expectedRepository: null }],
     ['projects', { action: 'resolve', path: '/tmp' }],

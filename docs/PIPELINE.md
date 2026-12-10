@@ -14,8 +14,8 @@ the installation they are run from and refuse any other working directory.
 The cycle per task: `/plan` → the engineer reads the plan on derive → `/do`
 → automatic review and checks → PR → the engineer's manual check → `/mp-ship`.
 `/flow` runs that cycle for one or more tasks of one project, one task at a time,
-asks the engineer at every decision and merges the tasks into one flow branch the
-engineer checks as a whole. An epic goes `/epic <KEY>` → `/flow <name> <KEY>` → `/mp-ship flow/<name>` («Epics»). In this file «flow» alone is that run; the project's
+asks the engineer only the decisions that are the engineer's («Where /flow waits for
+the engineer») and merges the tasks into one flow branch the engineer checks as a whole. An epic goes `/epic <KEY>` → `/flow <name> <KEY>` → `/mp-ship flow/<name>` («Epics»). In this file «flow» alone is that run; the project's
 flow is the project's branch and merge settings (`flow.json`, `mp-task flow`).
 
 ## Places
@@ -171,12 +171,34 @@ whose message started the turn, else the project chat.
 An epic is a task whose research proposes a mechanism and its subtasks.
 `/epic <KEY>` (`.claude/skills/epic/SKILL.md`; in Pi
 `integrations/skills/epic/SKILL.md`, «Pi») leads steps 1–5 in the epic's chat:
-research, independent check (`plan-challenger`), the engineer's decision on each
-finding, version 2, subtasks. `/flow <name> <KEY>` runs steps 6–8 (the epic key
-and the epic acceptance of «Subtasks» above), started by the engineer's answer in
-`/epic` or typed; `/mp-ship flow/<name>` merges. In Pi the answer starts the Pi `/flow`,
+research, independent check (`plan-challenger`), the lead's decision on each
+finding, version 2, the engineer's «Согласовать» on it and the subtasks. `/flow <name>
+<KEY>` runs steps 6–8 (the epic key and the epic acceptance of «Subtasks» above),
+started by that «Согласовать» or typed; `/mp-ship flow/<name>` merges. In Pi the answer starts the Pi `/flow`,
 whose answer «Одобрить» merges in place of a typed `/mp-ship`. The step comes from the epic's status
 and the files of its folder; there is no epic status, field or engine command.
+
+Two principles hold for the research, both its versions and every subtask:
+do not break what works — behaviour, compatibility, existing data and its migrations
+stay as they are unless the request changes them; add no complexity the request does
+not need — no entity, layer, rule or step it does not ask for. What a good result is:
+`home/vision.md` («What a good result is») and, when it exists,
+`<project home>/vision.md`.
+
+Rules of the research, checked by the review of version 1 and by the independent
+check. Every requirement cites its source — a line of `source.md` or of the project's
+product documents; a requirement stronger than its source is marked «расширение» and
+listed in the question on version 2. The threat model, the rigour of checks and the
+stand fit the stage of the product (prototype, pilot, production) that the card or the
+vision files name, else the research records the stage it assumed; no ledgers, hashes,
+signatures or budgets in seconds unless «Готово» asks for them. An epic that brings a
+new system starts with a walking skeleton: its first subtask is the smallest end-to-end
+run, visible with one command; proofs of properties come after. Every subtask is the
+size of one PR (one part of the system, few areas); a subtask that only proves a
+possibility is a spike with a timebox and a verdict, not a PR. The lead decides each
+finding of the independent check by `home/vision.md` («The agent decides») and writes
+its row; only a finding of the engineer's class («Where /flow waits for the engineer»)
+is a question; the decided findings are listed once, in the question on version 2.
 
 `DIR` is `scripts/pipeline/mp-task dir <KEY>`; `N` —
 `python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))["findings"]))' $DIR/challenge-report.json`;
@@ -189,9 +211,9 @@ The first row from the top whose sign holds is the step:
 | status `new`, no `research.md` | 1, not started | `/epic <KEY>`: research |
 | `research.md`, no `research-derive.json` | 1, under way | `/epic <KEY>`: review, version 1 published |
 | `research-derive.json`, no `challenge-report.json` | 2 | `/epic <KEY>`: independent check |
-| `ROWS` < `N` | 3 | `/epic <KEY>`: a question on each remaining finding |
+| `ROWS` < `N` | 3 | `/epic <KEY>`: the lead decides each remaining finding |
 | `ROWS` = `N`, `V` = 1 | 4 | `/epic <KEY>`: version 2 |
-| `V` ≥ 2, `mp-task subtasks <KEY>` empty | 5 | `/epic <KEY>`: the «Подзадачи» question |
+| `V` ≥ 2, `mp-task subtasks <KEY>` empty | 5 | `/epic <KEY>`: the question «Согласовать / Правки» on version 2 |
 | `mp-task subtasks <KEY>` not empty | 6–8 | `/flow <name> <KEY>`, then `/mp-ship flow/<name>` (in Pi the answer «Одобрить» of the flow) |
 
 Statuses of an epic: `new` while the research is written; `planning` with the
@@ -212,9 +234,10 @@ so they are required; everything else is free:
   `**Файлы:**`, `**Документация и карта:**`, `**Зависимости:**`, `**Готово:**`,
   `**Проверки:**`, `**Стенд:**`;
 - `## <n>. Решения по независимой проверке`: the table
-  `| # | Находка | Тип | Решение инженера | Что изменилось |`, no rows in
+  `| # | Находка | Тип | Решение | Что изменилось |`, no rows in
   version 1, one row per finding of `challenge-report.json` added by `/epic`
-  right after each answer, the last column and the line on where the subtasks
+  right after its decision — the lead's `принято: <reason>` or `отклонено: <reason>`,
+  or `инженер: <answer>` for a finding of the engineer's class, the last column and the line on where the subtasks
   of version 1 went filled by version 2; «Находок нет» when there are none;
 - `## Источники`.
 
@@ -292,14 +315,14 @@ Claude skills with these bindings:
 | --- | --- |
 | the skill `.claude/skills/flow` | the extension command `/flow`, which sends `/skill:flow <args>` |
 | the skill `.claude/skills/epic` | the extension command `/epic`, which sends `/skill:epic <args>` |
-| `AskUserQuestion` | the extension tool `mypi_ask`: `question` and 2–4 `options`, the recommended one first; the tool marks it «(рекомендую)» and adds «Своё слово» |
+| `AskUserQuestion` | the extension tool `mypi_ask`: `question` and 2–4 `options`, the recommended one first; the tool marks it «(рекомендую)» and adds «Не понимаю вопрос — поясни» and «Своё слово»; the first returns `{"answer":null,"explain":true}` and the lead asks again explained («Where /flow waits for the engineer») |
 | the `plan` skill with `plan-scout` and `plan-writer` | `subagent`: `integrations/pi-flow/investigate.js` with `scout`, then `planner` |
 | `/do <KEY> --base flow/<name>` with `task-executor` and `task-reviewer` | the plan's «Execution»: a template of `integrations/pi-flow/` or `home/pi-flow/` through `subagent`, fixes by `subagent({ action: "resume" })` of the executor |
 | the live acceptance of `/flow` | the `tester` role by the project's stand document `<project home>/stand.md` |
 | the manual check, then a typed `/mp-ship flow/<name>` | the stand handed over in the question «Одобрить / Замечания / Стоп»; «Одобрить» runs the `/mp-ship` procedure and the release |
-| the `task-executor` teammate of `/epic` and `SendMessage` | the `executor` role in research mode through `subagent`; the review findings, version 2 and an edit of the subtask list by `subagent({ action: "resume" })`, a fresh `executor` with the research-mode task when the run is not retained |
+| the `task-executor` teammate of `/epic` and `SendMessage` | the `executor` role in research mode through `subagent`; the review findings, version 2 and the remarks of «Правки» on version 2 by `subagent({ action: "resume" })`, a fresh `executor` with the research-mode task when the run is not retained |
 | `task-reviewer` and `plan-challenger` of `/epic` | the roles `reviewer` (a review of the document, `outsidePlan` empty) and `challenger` |
-| «Завести и запустить /flow» runs the `flow` skill | the lead reads `integrations/skills/flow/SKILL.md` and follows it in the same chat with `<name> <KEY>` |
+| «Согласовать» on version 2 of `/epic` runs the `flow` skill | the lead reads `integrations/skills/flow/SKILL.md` and follows it in the same chat with `<name> <KEY>` |
 | the derive MCP tools | `mcp__derive__*` through codemode; the upload by `curl` |
 | `CLAUDE_CODE_SESSION_ID` for `mp-task scope` | `PI_SESSION_ID`, exported by Pi's bash |
 | re-typing the command | the same; `/flow <name>` without keys in a project or task chat resumes the keys of the flow score |
@@ -333,10 +356,11 @@ The statuses end at `merged`; `done` stays the engineer's.
 
 The Pi `/epic` keeps its state where «Epics» says, so a restarted Pi continues by
 the signs; a resume of the executor that is no longer retained becomes a fresh
-`executor` with the research-mode task, named in the report. Each finding is one
-`mypi_ask` («Принять» / «Отклонить», an own word is a comment) and its row in the
-table; the «Подзадачи» question has «Завести и запустить /flow» and «Завести», an
-own word edits the list, and one flow name alone creates and runs with that name.
+`executor` with the research-mode task, named in the report. The lead decides the
+findings by «Epics»; a finding of the engineer's class is one `mypi_ask` («Принять» /
+«Отклонить», an own word is a comment) and its row in the table. The question on
+version 2 has «Согласовать» and «Правки»; an own word is a remark, and one flow name
+alone agrees and runs with that name.
 Its answers are not written to `progress.md`. A cancelled `mypi_ask` stops the run;
 only `mp-home-commit` commits what is already written.
 
@@ -396,16 +420,31 @@ One writer per fact; nothing is written twice.
   `/flow` writes no `progress` of its own: its record is the flow score.
 - The project chat, or the organization chat for a project of its organization,
   writes one `note` in the project scope (`note` kind `journal`, scope
-  `{"type":"project","key":"<CODE>"}`) per release, engine update or decision
-  taken in conversation: what was decided or shipped, the task keys and the key
-  of the session it was decided in; the entry's time is its timestamp. A release
+  `{"type":"project","key":"<CODE>"}`) per release or engine update: what was
+  shipped, the task keys and the key of the session it was done in; the entry's
+  time is its timestamp. A decision taken in conversation is a `decision` record
+  instead (`note` kind `record`, type `decision`, `by: lead` or `engineer`, the
+  question, the options, the chosen one and the session key). A release
   the Pi `/flow` runs after «Одобрить» is noted by that run the same way. The
   per-task `merged → done` line stays per task, with only the version in its
   reason. Never a copy of a task's entries in the project journal
   (`docs/M1-CLI.md`, «Journal filters»).
-- Not journaled: events (`turn_end`, `waiting`, milestones), `/open` of a live
-  session (focus), `inbox` and `warmup` reads, knowledge entries and context notes (home's
-  Git is their history), and the conversation itself.
+- The engine itself writes five record kinds, each with `data` by the schema of
+  its kind and a text built from it: `command` — the engineer's input that starts
+  with `/` or equals «принято»; `stop` — the full text of every passing stop of a
+  session with a key, in that key's scope; `artifact` — a home path the turn saved
+  (with its commit when committed) or a derive link it published; `decision` — the
+  engineer's answer to `AskUserQuestion` or `mypi_ask` in full, or a question the
+  question check removed (`by: question_check`, written by `mypi ask check` itself
+  through `journal_turn`); decisions of the lead and the plan gate go through
+  `journal_record`;
+  `milestone` — through `journal_record`, written by the commands of later steps.
+  Secrets (keys, tokens, passwords) are replaced with `[redacted]` when a record is
+  written.
+- Still not journaled: events (`turn_end`, `waiting`, milestone events), `/open` of
+  a live session (focus), `inbox` and `warmup` reads, knowledge entries and context
+  notes (home's Git is their history), and the rest of the conversation (it is in
+  the archive).
 
 ## Approval semantics
 
@@ -417,9 +456,9 @@ One writer per fact; nothing is written twice.
   score with the plan's version («Pi»); the typed `/flow` alone does not agree a
   plan there.
 - Typing `/epic <KEY>` authorizes the research, its publication on derive and,
-  after the engineer's answer to the «Подзадачи» question, `mypi task create
-  --parent <KEY>` for the agreed subtasks. The answer «Завести и запустить /flow»
-  in the epic's chat equals typing `/flow <name> <KEY>`; `/mp-ship` runs only when
+  after the engineer's answer «Согласовать» to the question on version 2, `mypi task
+  create --parent <KEY>` for its subtasks; that answer in the epic's chat also equals
+  typing `/flow <name> <KEY>`; `/mp-ship` runs only when
   typed, except that in Pi this `/flow` is the Pi `/flow`, whose answer «Одобрить»
   stands for `/mp-ship flow/<name>` (below). A parent message is never an answer to these questions.
 - In the chat of a Pi `/flow` the engineer's answer «Одобрить» to the question
@@ -434,14 +473,45 @@ One writer per fact; nothing is written twice.
 
 ## Where /flow waits for the engineer
 
-`/flow` decides nothing on its own: each point below is one `AskUserQuestion` (in Pi one
-`mypi_ask`, «Pi») in
-the flow's chat (header ≤ 12 characters, 2–4 options, the recommendation first),
-and the run waits for the answer. No retry, no bypass, no weakened check in its
-place; `blocked` only when the engineer answers so.
+`/flow` asks the engineer only a decision of the engineer's class: a fork of «The
+engineer decides product forks» in `home/vision.md` (classes K1–K8) or of «The engineer
+decides here» in `<project home>/vision.md` when it exists, an action that is always the
+engineer's word there, a change of a gate or of the approval rules, a «расширение» of
+the request; without the vision files — what the product does, its scope, the concept
+of the solution, where it runs and what it costs, anything irreversible or outward.
+Everything else — technical deviations inside the agreed plan, procedural details
+(packages, mirrors, paths), open points of implementation, findings of review and of
+the independent check — the lead decides by «The agent decides» of `home/vision.md`
+and writes as `- <YYYY-MM-DD HH:MM> принято без вас: <decision> — <reason>` into the
+key's `progress.md`, a section «Принято без вас» of `pr.md` and the run's report. A new
+version of a plan comes only from a change of its scope or of its Acceptance
+(«Готово»); other details go to `progress.md` without a new agreement. `/plan` (step 4)
+and `/do` in flow mode keep the same rule. Each point below is one `AskUserQuestion`
+(in Pi one `mypi_ask`, «Pi») in the flow's chat, and the run waits for the answer.
+Every `AskUserQuestion` of `/plan`, `/do`, `/flow` and `/epic` has this form: header
+≤ 12 characters; two or three options of the lead, the recommended one first and
+labelled `(рекомендую)`, one line of reasoning per option; and always the last option
+«Не понимаю вопрос — поясни». Choosing it is neither an answer nor a retry: the lead
+records nothing and asks the same decision again in plain words — the context, each
+term explained, what each option leads to for the engineer, the recommendation — with
+the same options, as often as the engineer chooses it. In Pi `mypi_ask` adds
+«(рекомендую)», «Не понимаю вопрос — поясни» and «Своё слово» itself and returns
+`{"answer":null,"explain":true}` for that option (`docs/agents/agent-integration.md`).
+Before every question the engine runs the question check (Claude: the PreToolUse hook
+`mypi ask check --hook`; Pi: inside `mypi_ask`). It removes only a question that Jev
+rated as noise, and that is not a bypass: the agent takes the recommended option, and
+the decision is recorded — at the plan stage as a line «решено без вас» in «Решения
+плана», in `/do`, `/flow` and `/epic` as an item of the «принято без вас» list of the
+stage's report; the `decision` record (`by: question_check`) is in the journal already.
+The re-ask after «Не понимаю вопрос — поясни» is never removed. The threshold is the
+project's `questionCheckThreshold` in `flow.json` (`docs/M1-CLI.md`, «ask check»).
+No retry, no bypass, no weakened check in its place; `blocked` only when the engineer
+answers so.
 
 - a dependency outside the run that is not `review`, `merged` or `done`;
-- every fork of a plan, one question at a time;
+- a fork of a plan of the engineer's class, one question at a time; the lead decides
+  the other forks and the plan records them as decided without asking («Assumptions»
+  of `docs/PLAN-FORMAT.md`);
 - in Pi, every published plan: «Согласовать» or «Правки»;
 - in Pi, the files the reviewer lists outside the plan, one question per key for
   all of them: «Убрать» or «Оставить»;
@@ -451,10 +521,10 @@ place; `blocked` only when the engineer answers so.
   files in the base clone, and a failed release step;
 - an edit of the lead to a plan beyond the plan-writer's output (or an explicit
   line in the report);
-- `openPoints` of the executor only the engineer can answer;
+- `openPoints` of the executor of the engineer's class;
 - a review finding that needs a decision beyond the plan, findings still blocking
   after the second review round, a fix — of a finding or of advice — that would
-  change the plan's agreed text or behaviour;
+  change the plan's scope or its Acceptance;
 - red checks or CI the plan's scope cannot fix, or still red after three attempts;
   CI red only on the test budget with `fail 0` is reported with the measurements,
   never rerun in a loop;
@@ -471,7 +541,10 @@ the tasks is announced with its reasoning before the start, not asked. A live
 acceptance the plan names runs as part of the run, without a question,
 and so does the epic acceptance the epic's research names («Finish» of the flow
 skill, before the PR); an exceeded stand budget or a failure that needs a
-decision is a question.
+decision is a question. A question about a stand names, per option, what preparing
+the stand costs and whether it touches the engineer's machine. After a compaction of
+the chat the lead first rereads the flow score and the current key's task folder and
+prints `продолжаю /flow <name>, <KEY>, <stage>`, then goes on from that stage.
 
 ## Checks
 

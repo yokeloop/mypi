@@ -107,7 +107,7 @@ manual check); `/mp-ship` registers it.
      (`<checkoutPath>--flow-<name>`):
      `git -C <flow worktree> merge --no-ff <branch> -m "Merge <KEY>: <title>"`
      and push the flow branch. No PR per task.
-   Write `pr.md` in the task folder: PR URL (or flow merge SHA), checks, review.
+   Write `pr.md` in the task folder: PR URL (or flow merge SHA), checks, review; in flow mode also the section «Принято без вас».
    The manual check appends its own section to it later; step 6 registers it.
 
 6. **Record** (by «Journal» of `docs/PIPELINE.md`: the step's outcome and its
@@ -134,17 +134,21 @@ chat, so questions reach the engineer. Each of these stops is one
 `AskUserQuestion` by «Questions» of the `flow` skill, and the run waits for the
 answer instead of setting `blocked`:
 
-- `openPoints` only the engineer can answer (stage 2);
+- `openPoints` of the engineer's class (stage 2);
 - a review finding that needs a decision beyond the plan (stage 3);
 - findings still blocking after the second review round (stage 3);
-- a fix — of a finding or of advice — that would change the plan's agreed text or
-  behaviour (stage 3);
+- a fix — of a finding or of advice — that would change the plan's scope or its
+  Acceptance (stage 3);
 - red checks the plan's scope cannot fix, or still red after three attempts
   (stage 4);
 - an exceeded budget (the test budget, the model-turn budget of a stand);
 - a change of the task's scope, or a new task found on the way;
 - an unmet dependency of «Preconditions» 3, a dirty worktree in stage 1, and any
   other stage this procedure would set `blocked` at.
+
+Which decisions are the engineer's, and how the lead records the others («принято
+без вас» in `progress.md` and `pr.md`), is «Where /flow waits for the engineer» of
+`docs/PIPELINE.md`.
 
 No retry and no bypass in place of the answer. The answer goes into
 `progress.md` (`вопрос: <question> — ответ: <answer>`) and the stage goes on by

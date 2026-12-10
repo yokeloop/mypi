@@ -1,11 +1,11 @@
 type ProjectRow = { code: string; org: string; slug: string; repository: string | null; checkoutPath: string | null };
 type FlowRow = { project: string; code: string; source: string; integration: string; taskBranch: string; prTarget: string;
-  mergeMethod: string; release: unknown };
+  mergeMethod: string; release: unknown; questionCheckThreshold: number };
 type CardRow = { projectId: number | null; number: number; title: string; parent: string | null; status: string; isTerminal: boolean; contextDir: string;
   worktreePath: string | null; createdAt: string; updatedAt: string };
 type EventRow = { id: number; fromKey: string; toKey: string; kind: string; message: string; createdAt: string; deliveredAt: string | null };
 type JournalRow = { id: number; entry: { at: string; scope: { type: 'global' } | { type: string; key: string }; event_type: string; text: string;
-  artifacts?: (string | { path: string; commit: string })[] } };
+  artifacts?: (string | { path: string; commit: string })[]; data?: Record<string, unknown> } };
 type SessionNode = { key: string; session: { agent: string; nativeId: string; state: string } | null;
   sessions: { agent: string; nativeId: string; device: string; activeAt: string | null; state: string }[]; children: SessionNode[] };
 type ContextRow = { path: string; revision?: string; text: string };
@@ -16,7 +16,7 @@ export function project(p: ProjectRow) {
 
 export function flow(f: FlowRow) {
   return { project: f.project, code: f.code, source: f.source, integration: f.integration, taskBranch: f.taskBranch,
-    prTarget: f.prTarget, mergeMethod: f.mergeMethod, release: f.release };
+    prTarget: f.prTarget, mergeMethod: f.mergeMethod, release: f.release, questionCheckThreshold: f.questionCheckThreshold };
 }
 
 export function task(c: CardRow, key: string) {
@@ -32,7 +32,8 @@ export function event(e: EventRow) {
 export function journal({ id, entry }: JournalRow) {
   return { id, at: entry.at, scope: 'key' in entry.scope ? { type: entry.scope.type, key: entry.scope.key } : { type: 'global' },
     type: entry.event_type, text: entry.text,
-    artifacts: (entry.artifacts ?? []).map(a => typeof a === 'string' ? { path: a, commit: null } : { path: a.path, commit: a.commit }) };
+    artifacts: (entry.artifacts ?? []).map(a => typeof a === 'string' ? { path: a, commit: null } : { path: a.path, commit: a.commit }),
+    data: entry.data ?? null };
 }
 
 export function session(node: SessionNode): unknown {

@@ -89,14 +89,19 @@ language — the language of their message and of the topic. The recommended opt
 always option 1. Never add an «Other» or «Другое» option yourself: the tool adds the free
 answer. The tool depends on the agent:
 
-- Claude Code — `AskUserQuestion`: a header of at most 12 characters, 2–4 options; the
-  label of option 1 ends with exactly `(рекомендую)`, and each option has a one-line
-  rationale. Claude Code adds the free answer itself.
+- Claude Code — `AskUserQuestion`: a header of at most 12 characters, two or three
+  options of yours; the label of option 1 ends with exactly `(рекомендую)`, and each
+  option has a one-line rationale; the last option is always «Не понимаю вопрос —
+  поясни» («Where /flow waits for the engineer» of `docs/PIPELINE.md`). Claude Code adds
+  the free answer itself.
 - Pi — `mypi_ask`: `question` and 2–4 `options`, the recommended one first, without
-  «(рекомендую)» and without «Своё слово» (the tool adds them itself). The answer comes
-  as `{answer, custom}`. If the question is cancelled (`cancelled`) or the tool returns an
-  error (no interactive UI), stop asking, go to the summary and list the unasked questions
-  in it.
+  «(рекомендую)», «Не понимаю вопрос — поясни» and «Своё слово» (the tool adds them
+  itself). The answer comes as `{answer, custom}`, or `{"answer":null,"explain":true}`.
+
+When the engineer chooses «Не понимаю вопрос — поясни», record nothing and ask the same
+decision again in plain words with the same options. In Pi, if the question is
+cancelled (`cancelled`) or the tool returns an error (no interactive UI), stop asking, go
+to the summary and list the unasked questions in it.
 
 ## During the session
 

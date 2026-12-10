@@ -411,13 +411,15 @@ test('project warmup counts the journal of the project and all its tasks and nam
     { at: '2026-10-30T13:30:00.000Z', scope: task, event_type: 'note', text: 'derive', artifacts: [folder + 'plan-v1.md', folder + 'derive.json'] },
     { at: '2026-10-30T14:04:00.000Z', scope: task, event_type: 'status_changed', text: 'research → planning. plan published',
       artifacts: [{ path: folder + 'plan.md', commit: 'b'.repeat(40) }] },
+    { at: '2026-10-30T14:10:00.000Z', scope: task, event_type: 'stop', text: 'stop (pi p1):\nDone.', data: { text: 'Done.', agent: 'pi', session: 'p1' } },
+    { at: '2026-10-30T14:20:00.000Z', scope: task, event_type: 'command', text: 'command (pi p1): /do MP-12', data: { text: '/do MP-12', agent: 'pi', session: 'p1' } },
     { at: '2026-10-29T08:00:00.000Z', scope: { type: 'task', key: 'MP-5' }, event_type: 'note', text: 'old task' },
     { at: '2026-10-31T09:00:00.000Z', scope: { type: 'project', key: 'MP' }, event_type: 'note', text: 'release' },
     { at: '2026-11-01T09:00:00.000Z', scope: { type: 'task', key: 'OT-1' }, event_type: 'note', text: 'foreign project' },
     { at: '2026-11-02T09:00:00.000Z', scope: { type: 'global' }, event_type: 'note', text: 'global' },
   );
   const before = readFileSync(filename);
-  const line = 'Записей журнала проекта: 9, последняя 2026-10-31.';
+  const line = 'Записей журнала проекта: 11, последняя 2026-10-31.';
   assert((await readWarmup(localSessionRunner(filename), root, 'MP')).includes('## Open tasks\n\n- MP-3 [new] Draft the API\n- MP-7 [in_progress] Started work\n- MP-12 [planning] Scoped warmup\n\n'
     + '## Журнал\n\n' + line + '\nЧитать: journal {"scope":{"type":"project","key":"MP"},"limit":20} (CLI: mypi journal read -s project:MP --limit 20)\n'));
   assert((await readWarmup(localSessionRunner(filename), root, 'MP', 9500)).includes(line));

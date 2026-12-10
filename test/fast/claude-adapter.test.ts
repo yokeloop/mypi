@@ -9,7 +9,7 @@ test('.mcp.json starts the built mypi MCP server with node from PATH', () => {
   assert.deepEqual(JSON.parse(read('.mcp.json')), { mcpServers: { mypi: { command: 'node', args: ['dist/src/mcp/main.js'] } } });
 });
 
-test("Claude settings allow exactly the mypi MCP tools, turn Claude auto-memory off, run session registration and the budgeted warmup on every SessionStart source, emit events and check the turn on Stop and Notification, capture the archive on Stop and SessionEnd, and mark the engineer's prompt on UserPromptSubmit", () => {
+test("Claude settings allow exactly the mypi MCP tools, turn Claude auto-memory off, run session registration and the budgeted warmup on every SessionStart source, emit events and check the turn on Stop and Notification, capture the archive on Stop and SessionEnd, mark the engineer's prompt on UserPromptSubmit, check each question on PreToolUse and record the engineer's answers on PostToolUse", () => {
   const settings = JSON.parse(read('.claude/settings.json'));
   assert.deepEqual(Object.keys(settings).sort(), ['$schema', 'autoMemoryEnabled', 'hooks', 'permissions']);
   assert.equal(settings.autoMemoryEnabled, false);
@@ -27,6 +27,10 @@ test("Claude settings allow exactly the mypi MCP tools, turn Claude auto-memory 
       command: 'node "$CLAUDE_PROJECT_DIR/dist/src/cli/main.js" turn end --pid "$PPID" 2>/dev/null', timeout: 10 }, capture] }],
     Notification: [{ matcher: 'permission_prompt|elicitation_dialog', hooks: [{ type: 'command',
       command: 'node "$CLAUDE_PROJECT_DIR/dist/src/cli/main.js" event emit --waiting --hook --pid "$PPID" >/dev/null 2>&1', timeout: 10 }] }],
+    PreToolUse: [{ matcher: 'AskUserQuestion', hooks: [{ type: 'command',
+      command: 'node "$CLAUDE_PROJECT_DIR/dist/src/cli/main.js" ask check --hook 2>/dev/null', timeout: 30 }] }],
+    PostToolUse: [{ matcher: 'AskUserQuestion', hooks: [{ type: 'command',
+      command: 'node "$CLAUDE_PROJECT_DIR/dist/src/cli/main.js" turn decision --hook 2>/dev/null', timeout: 10 }] }],
     UserPromptSubmit: [{ hooks: [{ type: 'command',
       command: 'node "$CLAUDE_PROJECT_DIR/dist/src/cli/main.js" session prompt --agent claude --hook 2>/dev/null', timeout: 5 }] }],
     SessionEnd: [{ hooks: [capture] }] });

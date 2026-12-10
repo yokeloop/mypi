@@ -145,17 +145,21 @@ Capture preserves exact original text in an immutable file, including BOM/CRLF.
 Notes have unique paths; errors append rather than rewrite.
 
 Journal: ordered append-only SQLite rows in the task database, with required
-at/scope/event_type/text and optional home-relative artifacts. Types:
-note/task_created/status_changed/title_changed/worktree_created/session_opened/message_sent/clone_prepared.
-A type other than note is allowed only in the scopes of its fact: task facts in a
+at/scope/event_type/text and optional home-relative artifacts. Types (13):
+note/task_created/status_changed/title_changed/worktree_created/session_opened/message_sent/clone_prepared
+and the record kinds decision/command/stop/artifact/milestone.
+A fact type other than note is allowed only in the scopes of its fact: task facts in a
 task, `clone_prepared` in a project, `session_opened` and `message_sent` in a task,
-project or organization. Events do not launch flow. Existing monthly
+project or organization. A record kind is allowed in every scope and carries `data`
+by the schema of its kind (`data_json`); its text is built from `data`, and secrets
+are replaced with `[redacted]` before both are written. Reads by kind filter in SQL
+over the index `(event_type, at, id)`. Events do not launch flow. Existing monthly
 JSONL files are read only by explicit `journal import`; originals remain untouched.
 Stop old writers before cutover. Import rejects changed or corrupt input and retains
 legitimate duplicate entries. Imported plain-path artifacts keep fingerprints that
 require unchanged, published files; reconcile dirty legacy files separately.
 
-Journal and archive: the journal keeps short scoped append-only facts and outcomes — what was decided or done, under which key, with which artifact; the conversation archive keeps the verbatim human turns and final answers, bound to a key through `sessions`. A journal entry may point to a conversation (session key and time) but never quotes it; the archive never replaces a status or an outcome entry. The warmup and the start message stay on the journal and `events`; the archive is reached only through search.
+Journal and archive: the journal keeps short scoped append-only facts and outcomes — what was decided or done, under which key, with which artifact; the conversation archive keeps the verbatim human turns and final answers, bound to a key through `sessions`. A journal entry may point to a conversation (session key and time); only the `stop` and `decision` records quote the agent's stop text and the engineer's answer in full (after redaction), and the archive still keeps the conversation; the archive never replaces a status or an outcome entry. The warmup and the start message stay on the journal and `events`; the archive is reached only through search.
 
 Selection: global only global; org includes projects/tasks; project includes its
 tasks; task only itself; all is explicit. Relations resolve through DB; relevant

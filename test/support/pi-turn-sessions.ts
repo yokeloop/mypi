@@ -50,6 +50,19 @@ const sessions: Record<string, unknown[]> = {
     call('e2', 'e1', 't1', 'write', { path: '{{TMP}}/notes.md', content: '# Notes\n' }),
     call('e3', 'e2', 't2', 'edit', { path: '{{HOME}}/projects/one/project/INDEX.md', oldText: 'a', newText: '- notes {{TMP}}/notes.md' }),
   ],
+  'journal': [
+    header,
+    user('e1', null, 'раньше'),
+    { type: 'message', id: 'e2', parentId: 'e1', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: 'old reply' }] } },
+    user('e3', 'e2', 'сделай'),
+    call('e4', 'e3', 'd1', 'mcp__derive__publish', { title: 'Plan', content: '# Plan\n' }),
+    { type: 'message', id: 'e5', parentId: 'e4', timestamp: at, message: { role: 'toolResult', toolCallId: 'd1', toolName: 'mcp__derive__publish',
+      content: [{ type: 'text', text: '{"url":"https://derive.test/a/2","version":3}' }], isError: false } },
+    call('e6', 'e5', 'd2', 'mcp__derive__publish', { title: 'Failed' }),
+    result('e7', 'e6', 'd2', 'mcp__derive__publish'),
+    call('e8', 'e7', 't1', 'write', { path: folder + 'plan.md', content: '# Plan\n' }),
+    { type: 'message', id: 'e9', parentId: 'e8', timestamp: at, message: { role: 'assistant', content: [{ type: 'text', text: '{{LONG}}' }, { type: 'text', text: 'tail' }] } },
+  ],
   'parent': [
     header,
     user('e1', null, 'раньше'),
@@ -64,5 +77,5 @@ const sessions: Record<string, unknown[]> = {
 };
 
 export function piTurnSession(name: string, home: string, tmp: string): string {
-  return sessions[name]!.map(entry => JSON.stringify(entry).replaceAll('{{HOME}}', home).replaceAll('{{TMP}}', tmp) + '\n').join('');
+  return sessions[name]!.map(entry => JSON.stringify(entry).replaceAll('{{HOME}}', home).replaceAll('{{TMP}}', tmp).replaceAll('{{LONG}}', 'ж'.repeat(40000)) + '\n').join('');
 }
