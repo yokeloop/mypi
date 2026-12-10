@@ -13,7 +13,9 @@ Mandatory, in this order, for every decision question about the plan:
 2. When the answer arrives, before anything else — before thinking about or asking the
    next question — record it: append it to the level's `decisions.md` (and `glossary.md`
    or `adr/` when they apply, see «Record each answer»), call `context_write`, then push
-   home with `git -C <engine root>/home push origin main`.
+   home with `git -C <engine root>/home push origin main` — a rejected push follows the
+   «Home» rule of the engine's `AGENTS.md` (pull `--no-rebase`, push again; ask only on a
+   conflict).
 3. Only then go to the next question.
 
 A decision question whose record is not committed and pushed is not finished. The
@@ -139,8 +141,9 @@ This is step 2 of the loop. Don't batch these up — capture them as they happen
   ends with the link `— [ADR NNNN](adr/NNNN-<slug>.md)`.
 
 Edit the files with file tools. `context_write` gets exactly the changed paths,
-`INDEX.md` when a branch is new, and the message `grill: <level> — <short decision>`. If
-the push fails, the commit stays: tell the engineer, do not retry blindly, force nothing.
+`INDEX.md` when a branch is new, and the message `grill: <level> — <short decision>`. A
+rejected push follows the «Home» rule of the engine's `AGENTS.md`: pull `--no-rebase`, push
+again, and ask the engineer only on a merge conflict, naming the files; the commit stays.
 Never write into a clone or the engine source.
 
 ## When to stop
