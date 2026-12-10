@@ -29,6 +29,7 @@ Upgrading: schema 17 (migrations 016 and 017), run `mypi db init` once after the
 - Claude auto-memory is off in the tracked `.claude/settings.json` (`autoMemoryEnabled: false`, MP-166): mypi's memory is home; move auto-memory entries into home before updating, since Claude stops reading the auto-memory directory (`docs/agents/agent-integration.md`).
 - The turn-end save check — Claude's Stop hook (`mypi turn end`, MP-164) and Pi's `agent_before_settle` (`mypi turn check`, MP-165) — hands the turn back once when a document made in tmp or a derive publication has no source in home, or an edited `INDEX.md` map is over 1,500 characters or has a bare derive URL.
 - `/ship` is renamed `/mp-ship` (MP-168): Claude Code's bundled `/ship` shadows a project skill of that name, so a typed `/ship` never reached mypi's merge procedure. Type `/mp-ship <KEY|flow/<name>> [<KEY>…]`; the procedure is unchanged, and in Pi `/flow` still merges on «Одобрить».
+- Home merges changes from other machines without asking (MP-196): the «Home» rule of `AGENTS.md` pulls `--no-rebase origin main` before writing home and on a rejected push, then pushes again, leaving other changes in place; it asks only on a merge conflict, after `git merge --abort`, naming the files. `/grill` follows it.
 
 ### Fixed
 
@@ -37,6 +38,7 @@ Upgrading: schema 17 (migrations 016 and 017), run `mypi db init` once after the
 - macOS: live session registry without /proc and XDG_RUNTIME_DIR (MP-153): process liveness and permission mode through `kill(pid, 0)` and `ps -o lstart=,args=` in the CLI, stdio MCP and `mypi serve`; without `XDG_RUNTIME_DIR` the registry and Pi sockets live in `$TMPDIR/mypi`. Linux unchanged.
 - `mypi_ask` in Pi (MP-167): the question keeps its line breaks and paragraphs, and on a small screen the options and hint stay visible while the question scrolls.
 - `mypi_ask` in Pi (MP-169): while a question waits for the engineer, the tool emits `herdr:blocked` on `pi.events`, so Herdr shows the tab as blocked with the label `mypi_ask` instead of working.
+- `mp-home-commit` no longer fails on a home push rejected because another machine pushed first (MP-196): it merges `origin/main` and pushes again, at most 3 merges, and reports `"merged"`; on a conflict it aborts the merge and exits 1 with `{"error":"merge conflict","files":[…]}`, home unchanged.
 
 ## [0.12.0] - 2026-11-11
 
