@@ -2,6 +2,7 @@
 # Commit the task folders of one project in mypi home on main and push.
 #   mp-home-commit <KEY|CODE> "<message>"
 # Stages only <project home>/requests|tasks|flows|batches; everything else is reported, not staged.
+# On a rejected push it merges origin/main (`git pull --no-rebase`) and pushes again; on a conflict it aborts the merge and exits 1 with the files.
 set -euo pipefail
 ENGINE=${MYPI_ENGINE_ROOT:-$PWD}
 # The installation root: the engine checkout with home/ and projects/ beside it.
@@ -16,19 +17,46 @@ home=$(python3 -c 'import sys,json;print(json.load(sys.stdin)["home"])' <<<"$pro
 rel=${home#"$HOME_DIR"/}
 cd "$HOME_DIR"
 [[ "$(git branch --show-current)" == main ]] || { echo '{"error":"home is not on main"}'; exit 1; }
+committed=false
+merged=false
+json_lines() { python3 -c 'import sys,json;print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))'; }
+# Push main; on a rejection merge origin/main and push again, at most 3 merges.
+push_home() {
+  local round err out before
+  for round in 0 1 2 3; do
+    err=$(git push -q origin main 2>&1) && return 0
+    [[ $round -lt 3 ]] || { echo "{\"error\":\"push rejected after 3 merges\",\"committed\":$committed,\"sha\":\"$(git rev-parse --short HEAD)\"}"; exit 1; }
+    before=$(git rev-parse HEAD)
+    if ! out=$(LC_ALL=C git pull -q --no-rebase --no-edit origin main 2>&1); then
+      if [[ -f "$(git rev-parse --git-path MERGE_HEAD)" ]]; then
+        files=$(git diff --name-only --diff-filter=U | json_lines)
+        git merge --abort
+        echo "{\"error\":\"merge conflict\",\"files\":$files,\"committed\":$committed,\"sha\":\"$(git rev-parse --short HEAD)\"}"; exit 1
+      fi
+      if [[ $out == *"would be overwritten"* ]]; then
+        files=$(printf '%s\n' "$out" | grep $'^\t' | json_lines)
+        echo "{\"error\":\"local changes block the merge\",\"files\":$files,\"committed\":$committed,\"sha\":\"$(git rev-parse --short HEAD)\"}"; exit 1
+      fi
+      echo "$out" >&2; exit 1
+    fi
+    [[ "$(git rev-parse HEAD)" != "$before" ]] || { echo "$err" >&2; exit 1; }
+    merged=true
+  done
+}
 paths=()
 for p in "$rel/requests" "$rel/tasks" "$rel/flows" "$rel/batches"; do [[ -d "$p" ]] && paths+=("$p"); done
 [[ ${#paths[@]} -gt 0 ]] || { echo '{"committed":false,"reason":"no task folders"}'; exit 0; }
 git add -A -- "${paths[@]}"
 if git diff --cached --quiet; then
   if [[ "$(git rev-list --count origin/main..main)" -gt 0 ]]; then
-    git push -q origin main
-    echo "{\"committed\":false,\"pushed\":true,\"sha\":\"$(git rev-parse --short HEAD)\",\"other_changes\":$(git status --porcelain | wc -l)}"; exit 0
+    push_home
+    echo "{\"committed\":false,\"pushed\":true,\"merged\":$merged,\"sha\":\"$(git rev-parse --short HEAD)\",\"other_changes\":$(git status --porcelain | wc -l)}"; exit 0
   fi
   echo "{\"committed\":false,\"reason\":\"nothing staged\",\"other_changes\":$(git status --porcelain | wc -l)}"; exit 0
 fi
 git commit -q -m "$msg"
-git push -q origin main
+committed=true
+push_home
 sha=$(git rev-parse --short HEAD)
 other=$(git status --porcelain | wc -l)
-echo "{\"committed\":true,\"sha\":\"$sha\",\"other_changes\":$other}"
+echo "{\"committed\":true,\"merged\":$merged,\"sha\":\"$sha\",\"other_changes\":$other}"
