@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, existsSync, symlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../../src/app/create-app.js';
+import { resolveScope } from '../../src/app/resolve-scope.js';
 import { openDatabase } from '../../src/infrastructure/database/database.js';
 import { state } from '../support/state.js';
 import { seedRepository } from '../support/repository.js';
@@ -279,5 +280,24 @@ test('org remove deletes only an organization without projects', t => {
     seed(filename, [[`DELETE FROM events`, []]]);
     assert.equal(app.projects.removeOrganization('one'), 'one');
     assert.throws(() => app.projects.resolveScope('one'), /Unknown organization/);
+  } finally { app.close(); }
+});
+
+test('journal scope takes a project code and a task key like warmup, and names the forms on a bad value', t => {
+  const { filename } = state(t);
+  const app = createApp(filename, false);
+  try {
+    app.projects.add('one/project', 'MP', undefined, 'file:///nonexistent/one/project.git');
+    const r = (reference: string) => resolveScope({ reference }, app.projects);
+    assert.deepEqual(r('MP'), { type: 'project', key: 'MP' });
+    assert.deepEqual(r('MP-12'), { type: 'task', key: 'MP-12' });
+    assert.deepEqual(r('project:MP'), { type: 'project', key: 'MP' });
+    assert.deepEqual(r('one/project'), { type: 'project', key: 'MP' });
+    assert.deepEqual(r('one'), { type: 'org', key: 'one' });
+    assert.deepEqual(r('global'), { type: 'global' });
+    assert.throws(() => r('XX'), /Unknown project code: XX/);
+    assert.throws(() => r('Bad_Scope'), /Invalid scope: Bad_Scope; use global, an organization .*task:MP-12\)/);
+    assert.throws(() => r('a:b:c'), /Invalid scope: a:b:c; use /);
+    assert.throws(() => r('neworg'), /Unknown organization/);
   } finally { app.close(); }
 });
