@@ -1,3 +1,4 @@
+import { validSlug } from '../modules/projects/public.js';
 import type { createProjects } from '../modules/projects/public.js';
 import type { ScopeInput } from './commands.js';
 import { scopeValue } from '../shared/scope.js';
@@ -5,14 +6,23 @@ import type { Scope } from '../shared/scope.js';
 import { InputError } from '../shared/errors.js';
 
 type Projects = ReturnType<typeof createProjects>;
+const SCOPE_FORMS = 'global, an organization (tb-ff), a project code (MP), a task key (MP-12), org/project, or type:key (org:tb-ff, project:MP, task:MP-12)';
 export function resolveScope(input: ScopeInput, projects: Projects): Scope {
   if (!('reference' in input)) return scopeValue(input);
   const value = input.reference;
   if (value === 'global') return { type: 'global' };
   if (value.includes(':')) {
     const [type, key, extra] = value.split(':');
-    if (extra !== undefined) throw new InputError('Invalid scope');
+    if (extra !== undefined) throw new InputError('Invalid scope: ' + value + '; use ' + SCOPE_FORMS);
     return scopeValue({ type, key });
+  }
+  if (/^[A-Z]+-[1-9][0-9]*$/.test(value)) return { type: 'task', key: value };
+  if (/^[A-Z]+$/.test(value) && value !== 'REQ') {
+    if (!projects.list().some(p => p.code === value)) throw new InputError('Unknown project code: ' + value);
+    return { type: 'project', key: value };
+  }
+  if (!value.includes('/') && !validSlug(value)) {
+    throw new InputError('Invalid scope: ' + value + '; use ' + SCOPE_FORMS);
   }
   const resolved = projects.resolveScope(value);
   if (resolved.type === 'project') return { type: 'project', key: resolved.project.code };

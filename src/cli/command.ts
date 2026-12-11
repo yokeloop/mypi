@@ -43,9 +43,9 @@ mypi open <key...> [--agent claude|pi] [--new | --session <native-id>] [--permis
 mypi serve [--listen <IP>] [--port <n>] (HTTP API in the foreground: 127.0.0.1:8737 by default; see docs/HTTP-API.md)
 mypi token create <name> --permission read|write|device [--sender global|CODE] | list | revoke <name> (HTTP API tokens in $XDG_CONFIG_HOME/mypi/api-tokens.json; create prints the token once; device tokens are for a device's server.json)
 mypi capture [text | --file source]
-mypi note <title> [text | --file source] [-s scope]
+mypi note <title> [text | --file source] [-s org | org/project]
 mypi error <org/project> <text>
-mypi journal add <text> [-s scope] | add --kind decision|command|stop|artifact|milestone --data <json> [-s scope] | read [-s scope | --all] [--from UTC --to UTC --type type --limit n] | import
+mypi journal add <text> [-s scope] | add --kind decision|command|stop|artifact|milestone --data <json> [-s scope] | read [-s scope | --all] [--from UTC --to UTC --type type --limit n] | import (journal -s: global (default), an organization (tb-ff), a project code (MP), a task key (MP-12), org/project, or type:key (org:tb-ff, project:MP, task:MP-12); global is not the whole journal, --all reads it all)
 mypi task create [source | --file source] --title title --status code --slug slug --project org/project [--parent <key>] [--adopt-source]
 mypi task list [--project org/project --status code] | show <key>
 mypi task status <key> <code> --reason text | title <key> <title> --reason text | parent <key> <parent-key|none> --reason text

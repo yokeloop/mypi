@@ -109,6 +109,7 @@ journal add "outcome" -s org/project
 journal add "checked current state" -s task:MP-1
 journal add --kind milestone --data '{"what":"PR opened","link":"https://example.test/pr/1"}' -s task:MP-1
 journal read -s project:MP --from 2026-09-01T00:00:00Z --limit 10
+journal read -s MP-12 --type decision --limit 5
 journal read --all --type status_changed
 ```
 
@@ -201,8 +202,10 @@ change. Legacy REQ records keep their own numbering and task scope. Title does n
 terminal tasks cannot reopen. `source.md` is editable; correct a card by editing it
 and committing.
 
-Journal filters: global (default), org:slug, project:CODE, task:KEY; org/project
-resolves through DB. Global is not the whole journal. Results are time-ordered; limit
+Journal scope (`-s`): global (default), an organization slug (`tb-ff`), a
+project code (`MP`), a task key (`MP-12`), `org/project` (resolved through the DB), or
+`type:key` (`org:tb-ff`, `project:MP`, `task:MP-12`); the same short forms as `warmup -s`.
+An unknown project code or an invalid value is refused with an error that lists these forms. Global is not the whole journal. Results are time-ordered; limit
 selects the newest entries across the whole filtered selection. Do not duplicate
 task progress by recording the same event in the project journal.
 
