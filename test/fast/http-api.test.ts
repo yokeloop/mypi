@@ -262,7 +262,7 @@ test('POST /v1/ops runs an allowed operation only for a device bearer token of t
   const mismatch = await call('POST', '/v1/ops', { token: 'd-token', body: { ...request, version: '0.9.0' } });
   assert.deepEqual([mismatch.status, mismatch.body.error?.code, mismatch.body.error?.message],
     [409, 'version_mismatch', 'engine version 0.9.0 differs from server 0.10.0']);
-  for (const op of ['backup', 'api_token_create', 'warmup', 'session_register']) {
+  for (const op of ['backup', 'api_token_create', 'warmup', 'session_register', 'parent_check']) {
     const unknown = await call('POST', '/v1/ops', { token: 'd-token', body: { ...request, op } });
     assert.deepEqual([unknown.status, unknown.body.error?.code, unknown.body.error?.message], [400, 'invalid_request', 'Unknown operation: ' + op]);
   }
@@ -352,7 +352,6 @@ test('session and event operations accept exactly their fields', () => {
 test('open operations accept exactly their fields', () => {
   const cases: [string, Record<string, unknown>, string][] = [
     ['open_snapshot', { orgs: ['one'] }, 'orgs'],
-    ['parent_check', { from: 'MP', to: 'MP-1' }, 'to'],
     ['session_open', { key: 'MP-1', agent: 'pi', nativeId: 'n1', device: 'laptop', opened: { action: 'started', worktree: null } }, 'device'],
     ['worktree_record', { key: 'MP-1', worktreePath: '/p/x--MP-1-a', created: { branch: 'task/MP-1-a', base: 'main' } }, 'worktreePath'],
     ['checkout_record', { identity: 'one/project', checkoutPath: '/p/one/project', action: 'cloned', repository: 'file:///r.git' }, 'action'],

@@ -38,7 +38,7 @@ mypi turn decision --hook (reads Claude's PostToolUse input for AskUserQuestion 
 mypi ask check --hook (reads Claude's PreToolUse input for AskUserQuestion from stdin; a noise question is journaled as a question_check decision and denied with the recommended option, otherwise prints nothing)
 mypi ask check [--agent claude|pi --native-id <id>] [--file <session>] [--call <id>] --question <text> --options <JSON array> (the same check for one question; prints {"ask":true} or {"ask":false,"chosen":…,"reason":…})
 mypi inbox [org|CODE|CODE-N|global|all] (prints and marks delivered the undelivered events; default: the session's registered key, else MYPI_SCOPE, else global)
-mypi send <key> [text | --file source] (a parent's instruction to its child session: delivered live or queued until the next open)
+mypi send <key> [text | --file source] (a message from the calling session to any other session: delivered live or queued until the next open)
 mypi open <key...> [--agent claude|pi] [--new | --session <native-id>] [--permission-mode mode] [--message text]
 mypi serve [--listen <IP>] [--port <n>] (HTTP API in the foreground: 127.0.0.1:8737 by default; see docs/HTTP-API.md)
 mypi token create <name> --permission read|write|device [--sender global|CODE] | list | revoke <name> (HTTP API tokens in $XDG_CONFIG_HOME/mypi/api-tokens.json; create prints the token once; device tokens are for a device's server.json)

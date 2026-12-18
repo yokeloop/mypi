@@ -1,11 +1,12 @@
 export type EventKind = 'turn_end' | 'waiting' | 'milestone' | 'message';
-export interface EventRow { id: number; fromKey: string; toKey: string; kind: EventKind; message: string; createdAt: string; deliveredAt: string | null }
+export type MessageRelation = 'parent' | 'child' | 'other';
+export interface EventRow { id: number; fromKey: string; toKey: string; kind: EventKind; message: string; createdAt: string; deliveredAt: string | null; relation?: MessageRelation }
 export interface EventStore {
   transaction<T>(fn: () => T): T;
   add(row: Omit<EventRow, 'id' | 'deliveredAt'>): number;
   pending(toKey: string | null): EventRow[];
   lastDelivered(toKey: string): EventRow[];
-  lastMessageSender(toKey: string): string | undefined;
+  lastMessageSender(toKey: string, fromKeys: string[]): string | undefined;
   claim(toKey: string, sessionId: number, at: string, options: { messagesOnly?: boolean; takeOver?: boolean }): EventRow[];
   release(ids: number[], sessionId: number): void;
   deliver(ids: number[], at: string, claimedBy?: number | null): void;

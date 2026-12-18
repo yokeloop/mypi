@@ -77,8 +77,8 @@ export async function openSession(runner: SessionRunner, root: string, c: Of<'op
     if (keys.length !== 1) throw new InputError('--message takes exactly one key');
     caller = await callerKey(runner, c);
     if (caller === undefined) throw new InputError('The calling session key could not be resolved');
-    await runner.run('parent_check', { from: caller, to: keys[0]! });
     if (c.message.trim() === '') throw new InputError('Message text is empty');
+    if (caller === keys[0]) throw new InputError('A session cannot send a message to itself: ' + caller);
   }
   const enqueue = async (key: string): Promise<number | null> => {
     if (c.message === undefined) return null;

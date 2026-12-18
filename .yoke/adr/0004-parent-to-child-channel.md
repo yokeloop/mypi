@@ -2,6 +2,7 @@
 
 Date: 2026-11-01
 Status: accepted; amended by ADR 0006
+Decision 2 superseded by ADR 0007; decision 5 widened by ADR 0007.
 
 ## Context
 

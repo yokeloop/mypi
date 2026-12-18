@@ -415,15 +415,21 @@ test('real CLI send queues a message for a closed child and inbox of the child r
   mkdirSync(join(dir, 'clone'));
   await setup(['project', 'add', 'one/project', '--code', 'MP', '--path', join(dir, 'clone'), '--repository', 'file:///nonexistent/one/project.git']);
   await setup(['task', 'create', 'source', '--project', 'one/project', '--title', 'Task', '--slug', 'task', '--status', 'new']);
+  await setup(['project', 'add', 'two/other', '--code', 'OT', '--repository', 'file:///nonexistent/two/other.git']);
+  await setup(['task', 'create', 'source', '--project', 'two/other', '--title', 'Other', '--slug', 'other', '--status', 'new']);
   writeFileSync(join(dir, 'step.txt'), 'сделай шаг');
   assert.equal(ok(['send', 'MP-1', '--file', join(dir, 'step.txt')], { MYPI_SCOPE: 'MP' }), '{"message":1,"delivered":false}\n');
-  const refused = run(['send', 'MP-1', 'x']);
+  for (const [i, key] of ['one', 'OT', 'OT-1'].entries()) {
+    assert.equal(ok(['send', key, 'handoff'], { MYPI_SCOPE: 'MP-1' }), '{"message":' + (i + 2) + ',"delivered":false}\n');
+  }
+  const refused = run(['send', 'MP-1', 'x'], { MYPI_SCOPE: 'MP-1' });
   assert.equal(refused.status, 1);
-  assert.match(refused.stderr, /Only MP or one may send messages to MP-1; this session is global/);
+  assert.match(refused.stderr, /cannot send a message to itself/);
   const db = openDatabase(filename, true);
   try {
     assert.deepEqual(db.prepare('SELECT kind, from_key, to_key, message, delivered_at FROM events ORDER BY id').raw().all(),
-      [['message', 'MP', 'MP-1', 'сделай шаг', null]]);
+      [['message', 'MP', 'MP-1', 'сделай шаг', null], ['message', 'MP-1', 'one', 'handoff', null], ['message', 'MP-1', 'OT', 'handoff', null],
+        ['message', 'MP-1', 'OT-1', 'handoff', null]]);
   } finally { db.close(); }
   const warmup = ok(['warmup', '-s', 'MP-1']);
   assert(!warmup.includes('[mypi: сообщение родительской сессии MP для MP-1.'));

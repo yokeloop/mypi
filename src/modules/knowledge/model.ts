@@ -16,7 +16,7 @@ const EVENT_SCOPES: Record<EventType, readonly Scope['type'][]> = {
   title_changed: ['task'],
   worktree_created: ['task'],
   session_opened: ['task', 'project', 'org'],
-  message_sent: ['task', 'project', 'org'],
+  message_sent: ['global', 'task', 'project', 'org'],
   clone_prepared: ['project'],
   decision: ['global', 'org', 'project', 'task'],
   command: ['global', 'org', 'project', 'task'],

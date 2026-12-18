@@ -1,8 +1,8 @@
 # Sessions, /open and event delivery
 
-Read when: working with session registration, /open, start messages, events, milestones or parent messages and their delivery.
+Read when: working with session registration, /open, start messages, events, milestones or session messages and their delivery.
 
-## Events and parent messages
+## Events and session messages
 
 - On `agent_settled` (with the last reply) and on `ui_prompt_start` (`--waiting`)
   the [Pi extension](agent-integration.md#pi) runs
@@ -57,19 +57,27 @@ Read when: working with session registration, /open, start messages, events, mil
   milestone event for the parent that last sent the task a message, else the
   project chat, unless that recipient makes the change;
   milestones wait for /inbox and the warmup and are never sent live.
-  Down go parent messages: a direct parent (project chat → its task, organization
-  chat → a task of its organization, main chat → a project or an organization; the
-  sender key is resolved like the warmup's — registered key, else `MYPI_SCOPE`,
-  else `global`, so an unresolved caller counts as global and may send only to
-  projects and organizations; any other sender is refused) writes an `events` row of
-  kind `message` with send_message (CLI `mypi send`) or `/open <key> --message`.
-  It goes through the same channels with the same at-least-once semantics as a
-  new turn in the parent-message frame; a closed child gets its queue once at the
-  next /open, in one message together with the start message. The warmup shows no
-  parent message as a message, at most its `message_sent` journal fact line, and
-  marks none of them; the child's own /inbox returns and marks them. A busy Claude
-  child takes one as a `queued_command` inside the current turn, without its own
-  `turn_end`; Pi takes it as a `followUp`.
+  Session messages go between any two keys: any registered key (`global`, an
+  organization, a project, a task; the sender key is resolved like the warmup's —
+  registered key, else `MYPI_SCOPE`, else `global`) writes an `events` row of kind
+  `message` to any other with send_message (CLI `mypi send`) or `/open <key>
+  --message`, up, down, sideways or into another organization; only an unknown
+  key, empty text and the sender's own key are refused, and nothing is written.
+  The frame names the sender and its relation to the recipient, computed by the
+  server: `[mypi: сообщение родительской сессии …]` from a direct parent (project
+  chat → its task, organization chat → a task of its organization, main chat → a
+  project or an organization), `[mypi: сообщение дочерней сессии …]` from a direct
+  child, `[mypi: сообщение сессии …]` otherwise. Only a turn opened by the parent
+  frame creates `turn_end` and `waiting`; the recipient of any other message
+  answers with an explicit send_message. The `message_sent` journal fact goes to
+  the recipient's scope, for `global` the global scope. A message goes through the
+  same channels with the same at-least-once semantics as an event, as a new turn;
+  a closed session gets its queue once at the next /open, in one message together
+  with the start message, the main chat at its next input or `/inbox`. The warmup
+  shows no message as a message, at most its `message_sent` journal fact line, and
+  marks none of them; the recipient's own /inbox returns and marks them. A busy
+  Claude session takes one as a `queued_command` inside the current turn, without
+  its own `turn_end`; Pi takes it as a `followUp`.
 - In Claude `turn_end` is created on the passing Stop. When `mypi turn end` hands
   the turn back with a block, no event is created until the second Stop
   (`stop_hook_active`), which carries the final answer; the block's entry in the
@@ -133,7 +141,7 @@ Read when: working with session registration, /open, start messages, events, mil
   instruction, and creates no events. If it cannot be delivered, /open still
   succeeds with `start message not delivered: <reason>` in `notes`; for Claude in
   `bypassPermissions` delivery is not promised, as for events. `--message <text>`
-  (one key; the caller must be its parent, else nothing opens) queues a parent
+  (one key; not the caller's own key, else nothing opens) queues a session
   message after the focus or start and delivers it live, after a resume or in the
   same message as the start text; `opened[].message` is its id.
 - Remote mode (`server.json`, [M1-CLI](../M1-CLI.md#remote-mode)): the `sessions`

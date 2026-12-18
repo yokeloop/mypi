@@ -43,8 +43,8 @@ projects. Inspect each project's own instructions and verification commands.
   a 95-second external deadline for the test profile (90-second budget,
   RuntimeMaxSec 93 s plus a 2-second stop), fast tests within 10 seconds and
   `pnpm test` within 15 seconds, one suite run at a time; no network or personal
-  home; on macOS a 155-second deadline (supervisor 153 s plus 2 s) and a
-  150-second profile budget, see
+  home; on macOS a 245-second deadline (supervisor 243 s plus 2 s), a
+  240-second profile budget and fast budgets of 16 s / 22 s, see
   [docs/TESTING.md](../TESTING.md) §6); if unavailable, stop
   rather than using an unsafe fallback. Fast tests must not spawn subprocesses;
   boundary tests may use isolated CLI/Git processes.

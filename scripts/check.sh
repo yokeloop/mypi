@@ -7,9 +7,9 @@ profile="${1:-verify}"
 if [[ "$OSTYPE" == darwin* ]]; then
   [[ -x /usr/bin/sandbox-exec ]] || { echo "/usr/bin/sandbox-exec required (docs/TESTING.md §6)" >&2; exit 2; }
   [[ "$profile" != verify ]] || bash scripts/tui.sh check
-  # On macOS the lock /private/tmp/mypi-tests.lock keeps one run per machine; the 153 s limit
-  # is the 150 s macOS profile budget plus 3 s (docs/TESTING.md §6).
-  exec env -u MYPI_BOUNDED_PS TMPDIR=/private/tmp node scripts/bounded.mjs --name mypi-tests --time 153 --kill-after 2 --memory 1G --tasks 64 \
+  # On macOS the lock /private/tmp/mypi-tests.lock keeps one run per machine; the 243 s limit
+  # is the 240 s macOS profile budget plus 3 s (docs/TESTING.md §6).
+  exec env -u MYPI_BOUNDED_PS TMPDIR=/private/tmp node scripts/bounded.mjs --name mypi-tests --time 243 --kill-after 2 --memory 1G --tasks 64 \
     -- /bin/bash "$PWD/scripts/test-sandbox.sh" "$PWD" "$(command -v node)" "$profile"
 fi
 [[ "$OSTYPE" == linux* ]] || { echo "Checks run on Linux or macOS" >&2; exit 2; }

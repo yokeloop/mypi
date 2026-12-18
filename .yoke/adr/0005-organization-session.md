@@ -2,6 +2,7 @@
 
 Date: 2026-11-05
 Status: accepted; amended by ADR 0006
+Decision 4 refined by ADR 0007: the milestone goes to the last parent that wrote.
 
 Supplements ADR 0001, ADR 0003 and ADR 0004.
 

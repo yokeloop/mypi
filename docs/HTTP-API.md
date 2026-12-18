@@ -56,8 +56,8 @@ mypi token revoke <name>
   for a write token. An unknown or revoked cookie answers 401 and clears the cookie.
 - `read` tokens only read; `write` tokens also write. A write token has a `sender`
   (default `global`): the session key on whose behalf `POST /v1/messages` and status
-  changes run. The parent rule applies as everywhere: `global` may send only to
-  projects and organizations, a project only to its own tasks. A status change
+  changes run. It may send to any other registered key, as every session may; a
+  message to the sender's own key is refused. A status change
   queues a milestone for the parent that last sent the task a message, else the
   project chat, unless the sender is that recipient: a project's sender queues none
   for its own task unless the organization wrote to the task last, in which case
@@ -178,7 +178,7 @@ Reading events never marks them delivered; `/inbox` and the warmup work as befor
   `task_progress`, `journal_add`, `journal_record`, `context_guard`, `context_base`, `session_key`,
   `session_save`, `session_forget_rows`, `session_activate`, `journal_turn`, `events_claim`,
   `events_settle`, `event_create`, `inbox_take`, `message_create`, `warmup_data`,
-  `events_mark`, `open_snapshot`, `parent_check`, `session_open`, `worktree_record`,
+  `events_mark`, `open_snapshot`, `session_open`, `worktree_record`,
   `checkout_record`, `archive_offset`, `archive_record`, `archive_status`, `archive_search`,
   `archive_show`, `archive_forget`; any other answers 400
   `invalid_request` `Unknown operation: <op>`.
@@ -208,7 +208,7 @@ Reading events never marks them delivered; `/inbox` and the warmup work as befor
   `warmup_data` `{key}`; `events_mark` `{ids, caller}`. In `inbox_take` and
   `events_mark` `caller` is an identity or `null`. Opening from a device uses
   `open_snapshot` `{orgs}` (answers `{projects, cards, rows, orgs}`, `orgs` being the named
-  organizations that exist); `parent_check` `{from, to}`; `session_open` `{agent, nativeId,
+  organizations that exist); `session_open` `{agent, nativeId,
   key, device, opened?}` (`opened` is `{action: started|resumed, worktree}` and adds the
   `session_opened` journal entry); `worktree_record` `{key, worktreePath, created?}`
   (`created` is `{branch, base}` and adds `worktree_created`); `checkout_record`
@@ -405,7 +405,7 @@ how `server.json` is read. The session model is in
   writes `sessions of <KEY> on <devices> stay there; started a new one` to `notes`
   ([sessions](agents/sessions.md#session-registry-and-open)).
 - On its first input the new session gets a pointer to the other session's work with
-  "git pull first" ([sessions](agents/sessions.md#events-and-parent-messages)).
+  "git pull first" ([sessions](agents/sessions.md#events-and-session-messages)).
 - The scope's messages are taken by the active live session through its subscription to
   `GET /v1/changes`, on any device
   ([ADR 0006](../.yoke/adr/0006-many-sessions-per-scope.md)).

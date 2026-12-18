@@ -9,6 +9,10 @@ export function keyScope(key: string): Scope {
   return { type: 'org', key };
 }
 
+export function keyJournalScope(key: string): Scope {
+  return key === 'global' ? { type: 'global' } : keyScope(key);
+}
+
 export function appendFact(app: Pick<ReturnType<typeof createApp>, 'journalStore'>, scope: Scope, type: EventType, text: string): string {
   return app.journalStore.append({ at: new Date().toISOString(), scope, event_type: type, text });
 }
@@ -31,10 +35,10 @@ export function messageText(id: number, from: string, message: string): string {
   return 'message ' + id + ' from ' + from + ': ' + (chars.length > 120 ? chars.slice(0, 120).join('') + '…' : line);
 }
 
-export function sendParentMessage(app: ReturnType<typeof createApp>, input: { from: string; to: string; message: string }): number {
+export function sendSessionMessage(app: ReturnType<typeof createApp>, input: { from: string; to: string; message: string }): number {
   return app.serialize(() => {
     const id = app.events.send(input);
-    appendFact(app, keyScope(input.to), 'message_sent', messageText(id, input.from, input.message));
+    appendFact(app, keyJournalScope(input.to), 'message_sent', messageText(id, input.from, input.message));
     return id;
   });
 }

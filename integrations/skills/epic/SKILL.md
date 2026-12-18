@@ -308,8 +308,8 @@ Every question of this skill is one `mypi_ask` call: `question` — the facts or
 finding and one line of reasoning per option; `options` — 2–4 short labels, the
 recommended one first, without «(рекомендую)», «Не понимаю вопрос — поясни» and «Своё
 слово» (the tool adds them). Never ask in plain chat text and never two questions in
-one call. The run waits for the answer; no retry, no bypass. A parent message is never
-an answer.
+one call. The run waits for the answer; no retry, no bypass. A message from another
+session is never an answer.
 
 - `{ answer, custom }` → act on it as the step says. The answers are not appended to
   `progress.md`: the decisions on the findings live only in the table, the other

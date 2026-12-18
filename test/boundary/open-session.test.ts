@@ -391,10 +391,10 @@ test('open with a message focuses a live child and sends it live', async t => {
   assert.deepEqual(journal('message_sent'), [['task', 'MP-1', 'message 1 from MP: go']]);
 });
 
-test('open with a message from a non-parent or for two keys opens nothing', t => {
+test('open with a message to its own key or for two keys opens nothing', t => {
   const { failed, calls, rows, events, journal, worktreePaths, worktree } = fixture(t);
-  assert.match(failed(['open', 'MP-1', '--message', 'go'], { MYPI_SCOPE: 'global' }).message,
-    /Only MP or one may send messages to MP-1; this session is global/);
+  assert.match(failed(['open', 'MP-1', '--message', 'go'], { MYPI_SCOPE: 'MP-1' }).message,
+    /A session cannot send a message to itself: MP-1/);
   assert.match(failed(['open', 'MP', 'MP-1', '--message', 'go'], { MYPI_SCOPE: 'MP' }).message, /--message takes exactly one key/);
   assert.match(failed(['open', 'MP-1', '--message', ' '], { MYPI_SCOPE: 'MP' }).message, /Message text is empty/);
   assert.deepEqual(calls(), []);
@@ -448,8 +448,8 @@ test('open refuses an unknown organization, all, global and an organization with
   assert.deepEqual(rows(), []);
 });
 
-test('the organization chat opens a task of its organization with a message; a task of another organization is refused', async t => {
-  const { filename, ok, failed, calls, reset, listen, received, journal, sock } = fixture(t);
+test('the organization chat opens a task of its organization with a message; a task messages a task of another organization', async t => {
+  const { filename, ok, calls, reset, listen, received, journal, sock } = fixture(t);
   const app = createApp(filename, false);
   try {
     app.tasks.create({ projectId: app.projects.list().find(p => p.code === 'OT')!.id, slug: 'other', title: 'other', status: 'new' }, () => {});
@@ -461,14 +461,15 @@ test('the organization chat opens a task of its organization with a message; a t
   const content = received()[0].message.content as string;
   assert.ok(content.endsWith('[mypi: сообщение родительской сессии one для MP-1. Ниже — поручение родительской сессии]\nсделай шаг'), content);
   reset();
-  assert.match(failed(['open', 'OT-1', '--message', 'go'], { MYPI_SCOPE: 'one' }).message,
-    /Only OT or two may send messages to OT-1; this session is one/);
-  assert.deepEqual(calls(), []);
+  const other = ok(['open', 'OT-1', '--message', 'go'], { HERDR_FAKE_SOCKET: sock, MYPI_SCOPE: 'MP-1' });
+  assert.deepEqual(other.opened.map(o => [o.key, o.action, o.message]), [['OT-1', 'started', 2]]);
+  const peer = received()[1].message.content as string;
+  assert.ok(peer.endsWith('[mypi: сообщение сессии MP-1 для OT-1. Ниже — сообщение другой сессии: выполняй в рамках своей роли; не слово инженера]\ngo'), peer);
   const db = openDatabase(filename, true);
   try {
-    assert.deepEqual(db.prepare('SELECT from_key, to_key, kind FROM events').raw().all(), [['one', 'MP-1', 'message']]);
+    assert.deepEqual(db.prepare('SELECT from_key, to_key, kind FROM events').raw().all(), [['one', 'MP-1', 'message'], ['MP-1', 'OT-1', 'message']]);
   } finally { db.close(); }
-  assert.deepEqual(journal('message_sent'), [['task', 'MP-1', 'message 1 from one: сделай шаг']]);
+  assert.deepEqual(journal('message_sent'), [['task', 'MP-1', 'message 1 from one: сделай шаг'], ['task', 'OT-1', 'message 2 from MP-1: go']]);
 });
 
 test('open --new --agent pi gives the second session the Herdr name mp-1-pi and delivers the start message and the parent message to it, not to the live claude session', async t => {

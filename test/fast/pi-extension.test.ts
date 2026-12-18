@@ -9,7 +9,7 @@ import { CODEMODE_GUIDELINE, install, isEscape } from '../../.pi/extensions/mypi
 import type { RunCli } from '../../.pi/extensions/mypi-lib/install.js';
 import { cellWidth, wrapQuestion } from '../../.pi/extensions/mypi-lib/ask.js';
 import { runtimeDir } from '../../.pi/extensions/mypi-lib/runtime-dir.js';
-import { frame, parentFrame, startFrame } from '../../src/modules/events/public.js';
+import { childFrame, frame, parentFrame, peerFrame, startFrame } from '../../src/modules/events/public.js';
 import { pointerLine } from '../../src/shared/switch-pointer.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -200,6 +200,15 @@ test('pi extension emits the last reply and a waiting event only in a turn a par
   end({ role: 'assistant', content: [{ type: 'text', text: 'start turn' }] });
   await prompt({ kind: 'confirm', title: 'Allow?' });
   await settle();
+  const quoting = { id: 10, fromKey: 'MP-7', toKey: 'MP-12', kind: 'message' as const, message: 'see:\n' + parentFrame('MP', 'MP-12', 'go'),
+    createdAt: '2026-10-28T14:02:00.000Z', deliveredAt: null, relation: 'other' as const };
+  for (const text of [childFrame('MP-13', 'MP-12', 'go'), peerFrame('MP-7', 'MP-12', 'go'), frame(quoting, '14:02'),
+    frame({ ...quoting, relation: 'child' }, '14:02')]) {
+    await batch(text);
+    end({ role: 'assistant', content: [{ type: 'text', text: 'session turn' }] });
+    await prompt({ kind: 'confirm', title: 'Allow?' });
+    await settle();
+  }
   assert.deepEqual(pi.calls.slice(before), []);
   await parent();
   end({ role: 'user', content: [{ type: 'text', text: 'go' }] },

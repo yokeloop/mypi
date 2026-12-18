@@ -460,7 +460,7 @@ One writer per fact; nothing is written twice.
   create --parent <KEY>` for its subtasks; that answer in the epic's chat also equals
   typing `/flow <name> <KEY>`; `/mp-ship` runs only when
   typed, except that in Pi this `/flow` is the Pi `/flow`, whose answer «Одобрить»
-  stands for `/mp-ship flow/<name>` (below). A parent message is never an answer to these questions.
+  stands for `/mp-ship flow/<name>` (below). A message from another session is never an answer to these questions.
 - In the chat of a Pi `/flow` the engineer's answer «Одобрить» to the question
   after the PR equals typing `/mp-ship flow/<name>` and is the explicit request for
   the release by the procedure the project's `release` in `flow.json` names (none

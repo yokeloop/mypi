@@ -12,7 +12,7 @@ import { deliverOnOpen } from '../../src/app/delivery.js';
 import type { EventTransports } from '../../src/app/delivery.js';
 import { promptSession } from '../../src/app/sessions.js';
 import { localSessionRunner } from '../../src/app/session-operations.js';
-import { parentFrame, startFrame } from '../../src/modules/events/public.js';
+import { childFrame, parentFrame, peerFrame, startFrame } from '../../src/modules/events/public.js';
 import type { EventTransport } from '../../src/modules/events/public.js';
 
 function fixture(t: TestContext) {
@@ -431,17 +431,25 @@ test('send to a closed child queues the message', async t => {
     ['task', 'MP-12', 'message_sent', 'message 2 from MP: ' + 'a'.repeat(120) + '…']]);
 });
 
-test('send from a session that is not the parent writes nothing', async t => {
-  const { filename, run, proc, register, delivered, journal, calls, transport } = fixture(t);
-  register(101, '/s/MP-12.sock', 'pi', 'p101', 'MP-12');
-  for (const [envScope, error] of [['global', /Only MP or one may send messages to MP-12; this session is global/],
-    ['MP-7', /Only MP or one may send messages to MP-12; this session is MP-7/]] as const) {
-    await assert.rejects(sendMessage(localSessionRunner(filename), { name: 'message_send', key: 'MP-12', body: { text: 'go' }, envScope, runtime: run },
-      { pi: transport(ids => ids) }, proc), error);
-  }
-  assert.equal(calls.length, 0);
-  assert.deepEqual(delivered(), []);
-  assert.deepEqual(journal(), []);
+test('send from a child or another session delivers live with the frame of its relation', async t => {
+  const { filename, run, proc, register, delivered, calls, transport } = fixture(t);
+  register(101, '/s/one.sock', 'pi', 'p101', 'one');
+  register(102, '/s/MP-12.sock', 'pi', 'p102', 'MP-12');
+  assert.deepEqual(await sendMessage(localSessionRunner(filename), { name: 'message_send', key: 'one', body: { text: 'handoff' }, envScope: 'MP-12', runtime: run },
+    { pi: transport(ids => ids) }, proc), { message: 1, delivered: true });
+  assert.deepEqual(await sendMessage(localSessionRunner(filename), { name: 'message_send', key: 'MP-12', body: { text: 'hi' }, envScope: 'MP-7', runtime: run },
+    { pi: transport(ids => ids) }, proc), { message: 2, delivered: true });
+  assert.deepEqual(calls, [{ socket: '/s/one.sock', events: [{ id: 1, text: childFrame('MP-12', 'one', 'handoff') }] },
+    { socket: '/s/MP-12.sock', events: [{ id: 2, text: peerFrame('MP-7', 'MP-12', 'hi') }] }]);
+  assert.deepEqual(delivered(), [[1, true], [2, true]]);
+});
+
+test('message_create records message_sent in the journal scope of the recipient, the global scope for the main chat', async t => {
+  const { filename, journal } = fixture(t);
+  const runner = localSessionRunner(filename);
+  assert.deepEqual(await runner.run('message_create', { from: 'MP-12', to: 'global', message: 'up' }), { id: 1 });
+  assert.deepEqual(await runner.run('message_create', { from: 'MP', to: 'one', message: 'side' }), { id: 2 });
+  assert.deepEqual(journal(), [['global', null, 'message_sent', 'message 1 from MP-12: up'], ['org', 'one', 'message_sent', 'message 2 from MP: side']]);
 });
 
 const activeOf = (filename: string, run: string, proc: string) => {

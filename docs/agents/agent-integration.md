@@ -77,7 +77,7 @@ Read when: starting, configuring or diagnosing Claude Code or Pi in this checkou
   or `input`) and requests one continuation; a nonzero exit, a timeout or unparsable
   output does nothing. An aborted turn skips the boundary; the flag resets on
   `agent_settled`.
-  On every `agent_settled`, after the [event emit](sessions.md#events-and-parent-messages),
+  On every `agent_settled`, after the [event emit](sessions.md#events-and-session-messages),
   in a session with a key and a file, it runs `mypi turn record --agent pi --native-id
   <id> --file <that file> [--since <the previous settle's leaf>]` (5 s, result ignored):
   the CLI reads the full last reply from the file and journals it as a `stop`, with the

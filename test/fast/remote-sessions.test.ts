@@ -143,9 +143,9 @@ test('open operations round-trip as JSON from device 2', async t => {
   assert.deepEqual(snapshot.projects.map(p => p.code), ['MP']);
   assert.deepEqual(snapshot.cards.map(c => c.number), [12]);
   assert.deepEqual(snapshot.rows.map(r => [r.nativeId, r.device]), [['p1', 'dev1']]);
-  await assert.rejects(x.dev2.run('parent_check', { from: 'global', to: 'MP-12' }),
-    (error: unknown) => error instanceof InputError && error.message === 'Only MP or one may send messages to MP-12; this session is global');
-  assert.deepEqual(await x.dev2.run('parent_check', { from: 'MP', to: 'MP-12' }), { status: 'ok' });
+  assert.equal(typeof (await x.dev2.run('message_create', { from: 'global', to: 'MP-12', message: 'hi' })).id, 'number');
+  await assert.rejects(x.dev2.run('message_create', { from: 'MP-12', to: 'MP-12', message: 'hi' }),
+    (error: unknown) => error instanceof InputError && /cannot send a message to itself/.test(error.message));
   const journal = (type: string, key: string) => {
     const db = openDatabase(x.filename, true);
     try {

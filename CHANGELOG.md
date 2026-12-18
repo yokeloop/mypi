@@ -37,6 +37,7 @@ Upgrading: schema 18 (migrations 016, 017 and 018), run `mypi db init` once afte
 - Everything brought to the engineer for a decision — a question, a plan, a research, a report — must be something the engineer can understand and judge: context, each term in plain words, what each option leads to, one recommendation; the rule lives in «How to ask when a question is needed» of `home/vision.md`. `docs/PLAN-FORMAT.md` «The bar» applies it to plans and points to it for questions; the reviewer (Claude and Pi) gains the extra finding «engineer cannot judge», the challenger the check and finding type `engineer-cannot-judge` (MP-137).
 - Every question to the engineer offers «Не понимаю вопрос — поясни» (MP-138): `mypi_ask` in Pi shows it before «Своё слово» and returns `{"answer":null,"explain":true}`, journaling no decision; the agent asks the same decision again in plain words with the same options. In Claude it is the fixed last option of every `AskUserQuestion`, so the lead's own options are two or three («Where /flow waits for the engineer» of `docs/PIPELINE.md`); neither `mypi turn decision --hook` nor the Stop journal records that answer as a `decision`. The line breaks of the question were done in MP-167.
 - Home merges changes from other machines without asking (MP-196): the «Home» rule of `AGENTS.md` pulls `--no-rebase origin main` before writing home and on a rejected push, then pushes again, leaving other changes in place; it asks only on a merge conflict, after `git merge --abort`, naming the files. `/grill` follows it.
+- Any session may message any other session (MP-200): send_message, `mypi send` and `/open --message` refuse only an unknown key, empty text and the caller's own key; the frame names the sender and its relation (parent, child, other session); the `parent_check` operation is gone; role prompts no longer forbid messaging, and a task chat may change the status, title and progress of any task when the engineer asks or the work needs it (`done` only on the engineer's word).
 
 ### Fixed
 
@@ -47,6 +48,7 @@ Upgrading: schema 18 (migrations 016, 017 and 018), run `mypi db init` once afte
 - `mypi_ask` in Pi (MP-169): while a question waits for the engineer, the tool emits `herdr:blocked` on `pi.events`, so Herdr shows the tab as blocked with the label `mypi_ask` instead of working.
 - `mp-home-commit` no longer fails on a home push rejected because another machine pushed first (MP-196): it merges `origin/main` and pushes again, at most 3 merges, and reports `"merged"`; on a conflict it aborts the merge and exits 1 with `{"error":"merge conflict","files":[…]}`, home unchanged.
 - `mp-home-commit` works under the macOS test sandbox (MP-198): it passes the project JSON to `python3` through a pipe instead of a here-string, which `/bin/bash` 3.2 writes to `/tmp`; the three `home-commit` boundary tests pass on macOS again.
+- A message to the main chat records its `message_sent` fact in the global journal scope (MP-200).
 
 ## [0.12.0] - 2026-11-11
 

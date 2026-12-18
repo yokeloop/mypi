@@ -11,8 +11,9 @@ export function sqliteEventStore(db: Database): EventStore {
       : db.prepare(select + ' WHERE delivered_at IS NULL AND to_key = ? ORDER BY id').all(toKey)) as EventRow[],
     lastDelivered: toKey => db.prepare(select + ` WHERE id IN (SELECT max(id) FROM events WHERE to_key = ? AND delivered_at IS NOT NULL
       AND kind = 'turn_end' GROUP BY from_key) ORDER BY id`).all(toKey) as EventRow[],
-    lastMessageSender: toKey => (db.prepare(`SELECT from_key AS fromKey FROM events WHERE to_key = ? AND kind = 'message'
-      ORDER BY id DESC LIMIT 1`).get(toKey) as { fromKey: string } | undefined)?.fromKey,
+    lastMessageSender: (toKey, fromKeys) => fromKeys.length === 0 ? undefined
+      : (db.prepare(`SELECT from_key AS fromKey FROM events WHERE to_key = ? AND kind = 'message'
+      AND from_key IN (` + fromKeys.map(() => '?').join(',') + `) ORDER BY id DESC LIMIT 1`).get(toKey, ...fromKeys) as { fromKey: string } | undefined)?.fromKey,
     claim: (toKey, sessionId, at, options) => (db.prepare(`UPDATE events SET claimed_by = ?, claimed_at = ?
       WHERE to_key = ? AND delivered_at IS NULL AND kind <> 'milestone'` + (options.messagesOnly ? " AND kind = 'message'" : '')
       + (options.takeOver ? '' : ' AND claimed_by IS NULL')

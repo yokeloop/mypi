@@ -244,21 +244,26 @@ started the turn when it is a parent of the task, else to the project:
   project chat, unless that recipient itself makes the change (`task_update`,
   `mypi task status`).
 
-A parent writes the parent-message frame itself: send_message (MCP), `mypi send
-<key> (text | --file source)` or `/open <key> --message <text>` store an `events`
-row of kind `message` from the parent to its direct child (project chat → its
+Any session may message any other: send_message (MCP), `mypi send <key> (text |
+--file source)` or `/open <key> --message <text>` store an `events` row of kind
+`message` from the calling session's key to any other registered key, up, down,
+sideways or into another organization; only an unknown key, empty text and the
+caller's own key are refused. The frame names the sender and its relation:
+`[mypi: сообщение родительской сессии …]` from a direct parent (project chat → its
 task, organization chat → a task of its organization, main chat → a project or an
-organization; any other caller is refused). A live child gets it
-at once through the same socket as events, as a new turn; a closed child gets its
-queued messages exactly once at the next `/open`, in one message with the start
-text. The warmup shows no parent message as a message, at most its `message_sent`
-journal fact line, and marks none of them; the child's own `/inbox` returns and marks
-them, `/inbox all` skips them. The turn such a message opens is parent-started,
-so its end comes back to the parent as `turn_end`. A busy Claude child takes the
-message as a `queued_command` inside its current turn without a `turn_end` of its
-own; Pi takes it as a `followUp` after the run. An instruction never carries the
-engineer's authorization: steps such as /do, /mp-ship, merge, release, migration or
-an engine update still need the engineer's word in the child's tab.
+organization), `[mypi: сообщение дочерней сессии …]` from a direct child,
+`[mypi: сообщение сессии …]` otherwise. A live session gets it at once through the
+same socket as events, as a new turn; a closed session gets its queued messages
+exactly once at the next `/open`, in one message with the start text. The warmup
+shows no message as a message, at most its `message_sent` journal fact line, and
+marks none of them; the recipient's own `/inbox` returns and marks them, `/inbox
+all` skips them. Only a turn a parent's message opens is parent-started, so its
+end comes back to the parent as `turn_end`; the recipient of any other message
+answers with an explicit send_message. A busy Claude session takes the message as
+a `queued_command` inside its current turn without a `turn_end` of its own; Pi
+takes it as a `followUp` after the run. A message from another session never
+carries the engineer's authorization: steps such as /do, /mp-ship, merge, release,
+migration or an engine update still need the engineer's word in the recipient's tab.
 Organization, project and global chats emit nothing. A parent chat receives the undelivered
 events through `/inbox` (the Claude skill `/inbox`; the Pi command `/inbox`, which
 runs the `inbox` skill as `/skill:inbox`; MCP `inbox`, CLI `mypi inbox`) and in its warmup under

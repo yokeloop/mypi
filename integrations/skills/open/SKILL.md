@@ -9,7 +9,8 @@ from `--new`, `session` from `--session`, `permissionMode` from
 `--permission-mode` and `message` from `--message` (the whole rest of the line
 after it) when given. Do not open anything else, do not retry and do not start
 work in the opened sessions — except that a message given with --message is
-delivered as the parent's instruction.
+delivered as this session's message to that one key (not its own key), framed by
+its relation to it.
 
 Run these steps every time, also when this session is already in the requested
 scope: /open from a key's own session is a normal use — it may focus another

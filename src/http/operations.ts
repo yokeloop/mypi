@@ -61,7 +61,6 @@ export const operationInputs = {
   warmup_data: z.strictObject({ key: text }),
   events_mark: z.strictObject({ ids, caller: identity.nullable() }),
   open_snapshot: z.strictObject({ orgs: z.array(text) }),
-  parent_check: z.strictObject({ from: text, to: text }),
   session_open: z.strictObject({ key: text, agent, nativeId: text, device: text,
     opened: z.strictObject({ action: z.enum(['started', 'resumed']), worktree: text.nullable() }).optional() }),
   worktree_record: z.strictObject({ key: text, worktreePath: text, created: z.strictObject({ branch: text, base: text }).optional() }),

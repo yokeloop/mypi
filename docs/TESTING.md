@@ -204,10 +204,10 @@ Accepted in the M1 preparation package on 2026-10-02 (§11); the full-profile wo
 
 | Parameter | Accepted value |
 |---|---:|
-| Fast tests working time | ≤ 10 s |
-| Fast profile (`pnpm test`) working time | ≤ 15 s |
-| Full mandatory test-profile working time | ≤ 90 s (macOS ≤ 150 s) |
-| External hard deadline, including stop/cleanup | 95 s (macOS 155 s) |
+| Fast tests working time | ≤ 10 s (macOS ≤ 16 s) |
+| Fast profile (`pnpm test`) working time | ≤ 15 s (macOS ≤ 22 s) |
+| Full mandatory test-profile working time | ≤ 90 s (macOS ≤ 240 s) |
+| External hard deadline, including stop/cleanup | 95 s (macOS 245 s) |
 | CPU / memory of the entire test scope | 2 CPU / 1 GiB |
 | Kernel tasks including threads | 64 |
 | Concurrent test workers / suite runs on the dedicated runner | 1 / 1 |
@@ -262,6 +262,22 @@ RuntimeMaxSec 93 s on Linux and the macOS supervisor stops at 153 s, each with t
 2 s stop. The build (55 s), `tui:check` and the CI build unit (58 s) and the CPU/memory/task
 limits are unchanged.
 
+Revision 2026-12-17 (MP-200). By the engineer's decision «подними лимит времени значит»,
+measured on the CI macOS runner (macOS 26.7.3, arm64): fast tests 392/392 took 12.1 s, over
+the 10 s budget, with no failure (they took 7.4 s in MP-157); on Linux they take 3.8 s. On macOS
+only, the fast tests step is ≤ 16 s and the fast profile (`pnpm test`) ≤ 22 s: the measurement
+plus about 30 %, as for the macOS profile budget. Linux and every other limit are unchanged.
+
+Revision 2026-12-18 (MP-200). By the engineer's decision «давай поднимем лимит», measured on
+the CI macOS runner: with fast tests passing in 13.1 s, the boundary tests were stopped by the
+153 s supervisor after 86 of 110 tests in 128 s (exit 124); on main 644cd89 the same 110
+tests took 66–95 s on CI macOS runners. The runner was about 1.9× slower per test than on
+2026-12-10, and Linux CI about 1.4× slower than on main; locally both revisions take the same
+time (boundary 43.5 s / 43.9 s), so the code is not slower. On macOS only, the profile budget
+is ≤ 240 s and the supervisor stops at 243 s (245 s with the 2 s stop): the 95 s measurement
+at 1.9× plus about 30 %. The CI job's 10-minute timeout still covers setup and this deadline.
+Linux and every other limit are unchanged.
+
 Addition 2026-11-03 (MP-70). The Rust TUI check is build/typecheck cost under the existing 60 s build limit, not part of the test profile: scripts/tui.sh check runs before the profile in its own fixed unit mypi-tui-check with the same 2 CPU / 1 GiB / 64 task limits, a 58 s deadline, 60 s with stop (as mypi-tests and mypi-ci-build), a working target of a clean check ≤ 55 s, no network and read-only sources. Crates are fetched beforehand by pnpm tui:fetch, an installation step under the 5-minute limit. Measured on 2026-11-04 on the final TUI code: a clean check took 25.8 s (CPU 48.2 s) and 490 MB peak in the dev profile without debug info; with debug info and a release build the same dependencies took ~90 s in the plan's probe, which is why the check builds the dev profile and only pnpm tui:build builds the release binary. The test profile's limits are unchanged.
 
 The complete profile includes fixture setup/teardown, admission, fast and boundary.
@@ -289,7 +305,7 @@ Do not relabel expensive work outside the measurement to claim a faster suite.
   not evidence of safe verification; a package script alone does not prevent bash bypass.
 
 Addition 2026-11-21 (MP-157), macOS. On macOS the containment scope is `scripts/bounded.mjs`
-(153 s + 2 s for verify and test, 58 s + 2 s for `tui:check` and the CI build, 1 GiB of
+(243 s + 2 s for verify and test, 58 s + 2 s for `tui:check` and the CI build, 1 GiB of
 summed RSS and 64 processes by polling `ps` every 200 ms, the lock `/private/tmp/<name>.lock`, an audit of surviving descendants) together with
 `/usr/bin/sandbox-exec` and `scripts/sandbox.sb` (no network except loopback and Unix sockets
 in the run's `tmp`; writes only to the run's `tmp`, `tui/target` or `dist`; no reads of the
@@ -307,10 +323,10 @@ without the cache every call of the `/usr/bin/git` shim costs about 100 ms; `san
 deprecated Apple interface; `NoNewPrivileges`, `OOMPolicy` and `KillMode=control-group` are
 replaced by the supervisor killing the group and every pid it has seen. The supervisor is the
 small checker for a gap the OS leaves; its lock only refuses a second run and is not a host
-scheduler. Limits on macOS (engineer's decision «увеличь лимиты»): the profile budget is 150 s
-instead of Linux's 90 s and the supervisor stops at 153 s instead of 93 s (raised from 70 s / 73 s
-in MP-157 after the CI runner measurements above); the fast budgets (10 s / 15 s), 1 GiB and
-64 tasks are the same as on Linux. Reason: git on macOS goes through the xcrun shim. `PATH` in the
+scheduler. Limits on macOS (engineer's decision «увеличь лимиты»): the profile budget is 240 s
+instead of Linux's 90 s and the supervisor stops at 243 s instead of 93 s (raised from 70 s / 73 s
+in MP-157 after the CI runner measurements above, then from 150 s / 153 s in MP-200, below); the fast budgets are 16 s / 22 s instead of
+10 s / 15 s (MP-200, below); 1 GiB and 64 tasks are the same as on Linux. Reason: git on macOS goes through the xcrun shim. `PATH` in the
 workspace gets `tools/git` linked to `xcrun -f git`, but the tests that hard-code `/usr/bin/git`
 still pay for the shim. Measured on an arm64 Mac (macOS 26.3): profile wall 66–68 s with the xcrun
 cache rule alone, 54 s with the `tools/git` link as well (memory peak 0.6–0.73 GiB, 15 tasks);
